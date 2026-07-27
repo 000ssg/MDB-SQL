@@ -1,0 +1,706 @@
+![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
+![Maven 3.9+](https://img.shields.io/badge/Maven-3.9%2B-C71A36?logo=apachemaven)
+![Gradle 9.6+](https://img.shields.io/badge/Gradle-9.6%2B-02303A?logo=gradle)
+![Tests 281](https://img.shields.io/badge/tests-281-brightgreen)
+![Version 1.0.0](https://img.shields.io/badge/version-1.0.0--SNAPSHOT-orange)
+
+# MDB-SQL
+
+MDB-SQL is a multi-module Java project that bridges **MDB** (a columnar Java/C++ database engine) with **PEX-SQL** (an in-memory SQL engine with dialects and OLAP support). It enables **PostgreSQL wire-protocol SQL access** to MDB-backed data, with support for OLTP, OLAP, streaming, and multi-dialect SQL. Both **Maven** and **Gradle** build systems are supported.
+
+> **Architecture and design details**: [CODE_OVERVIEW.md](doc/CODE_OVERVIEW.md)
+
+---
+
+<a id="table-of-contents"></a>
+## Table of Contents
+
+- [Features](#features)
+- [Architecture](#architecture)
+- [Module Layout](#module-layout)
+- [Quick Start](#quick-start)
+- [Usage](#usage)
+  - [Core Engine (OLTP)](#core-engine)
+  - [OLAP Engine](#olap-engine)
+  - [Multi-Dialect Engine](#multi-dialect-engine)
+  - [Mixed Engine Set](#mixed-engine-set)
+  - [PostgreSQL Wire Server](#postgresql-wire-server)
+  - [Networking Architecture](#networking-architecture)
+  - [Distributed SQL](#distributed-sql-usage)
+  - [NoSQL Support](#nosql-support)
+- [Type Mappings](#type-mappings)
+- [Configuration Reference](#configuration-reference)
+- [Building and Running](#building-and-running)
+- [Testing](#testing)
+- [Project Structure](#project-structure)
+- [Roadmap](#roadmap)
+- [Authors](#authors)
+
+---
+
+<a id="features"></a>
+## Features
+
+### Bridge (mdb-sql-bridge)
+
+- **TrackingTable** — PEX `Table` subclass that mirrors every DML mutation (addRow, removeRow, updateRow) to MDB via `RowStore`; includes a lazy hash-index on NOT NULL columns for O(1) equi-predicate lookup via `lookupByIndex()`; tracks modified row IDs per transaction and exposes `analysePartialFragments()` / `modifiedRowIds()` / `clearModifiedTracking()` for sparse-update optimisation using `PartialFragmentDecider` (< 25 % threshold)
+- **MdbBackedSchema** — PEX `Schema` backed by MDB namespace; lazy-loads table definitions from MDB `TableDescriptor` on first access
+- **MdbSqlDatabase** — PEX `InMemoryDatabase` subclass with MDB-backed schema; exposes `executeBatch(String, Stream<Object[]>)` and `executeBatch(String, List<Object[]>)` for parse-once batch inserts, and `tryOnConflictDoNothingEarlyOut()` for O(1) conflict detection
+- **MdbDialectDatabase** — combines `MdbSqlDatabase` with PEX `DialectDatabase`; supports Oracle, MySQL, MSSQL, PostgreSQL dialects; intercepts `INSERT ... ON CONFLICT (cols) DO NOTHING` for hash-index early-out
+- **OlapMdbDatabase** — combines `MdbSqlDatabase` with PEX `OlapDatabase`; adds window functions, CTEs, ROLLUP/CUBE
+- **StreamingMdbDatabase** — combines `MdbSqlDatabase` with PEX `StreamSimulator`; adds tumbling/hopping/sliding/session windows
+- **DialectEngineFactory** — single entry point to create any engine variant (core, oltp, olap, streaming, mixed, distributed) sharing one MDB namespace
+- **MdbEngineSet** — holder for all engine types sharing one storage layer
+- **SqlTypeConversions** — centralized DATE/TIMESTAMP/TIME ↔ LONG, DECIMAL/BLOB ↔ BYTE_ARRAY conversions
+- **MdbSchemaAdapter** — converts MDB column descriptors to PEX column definitions and back; preserves `ColumnDescriptor.defaultValue` through the full roundtrip
+- **DistributedSqlNode** — manages coordination layer for distributed nodes (MASTER starts acceptor on port+1; REMOTE connects and pushes deltas)
+- **DistributedSqlTransactionManager** — wraps TransactionManagerImpl; translates `RemoteCommitException` → `MdbException` for the SQL layer
+- **TxAwareRemoteFragmentStore** — remote-side store that intercepts saves and pushes deltas to master (auto-commit mode and explicit tx mode)
+- **AutoMaterializingFragmentStore** — master-side store that materializes each committed delta into `_live` so SQL reads see remote data immediately
+- **MdbDdlBridge** — intercepts PEX DDL (CREATE TABLE, DROP TABLE) and translates to MDB `SchemaEditor` calls
+- **MdbPredicateTranslator** — translates PEX SQL WHERE predicates into MDB filter expressions for pushdown
+
+### Server (mdb-sql-server)
+
+- **PostgreSQL wire protocol v3** (simple query + extended query); extended-query pipeline (multiple Bind+Execute before Sync) flushed as a single `executeBatch` call at Sync
+- Trust authentication (no password required)
+- **`NetworkTransport` abstraction** — pluggable networking layer
+- **`BlockingTransport`** — default; `ServerSocketChannel` blocking + virtual threads
+- **`LegoFlowTransport`** — lego-flow `ServiceContext` integration + virtual threads
+- **`SocketDataChannel`** — lego-flow `DataChannel` adapter over blocking `SocketChannel`
+- **`ConnectionHandler`** — functional interface called once per accepted connection
+- Per-connection session handler (`PgWireSession`) now accepts `DataChannel`
+- MDB `ColumnType` → PostgreSQL OID mapping (`PgTypeMapper`)
+- Configurable via `MdbSqlServerConfig` with builder pattern
+
+---
+
+<a id="architecture"></a>
+## Architecture
+
+### System Overview
+
+```mermaid
+flowchart TD
+    Client[PostgreSQL Client<br/>psql / JDBC / pgAdmin] -->|PG Wire v3| Server[MdbSqlServer<br/>TCP Listener]
+    Server --> Session[PgWireSession<br/>per connection]
+    Session -->|SQL text| Engine[DialectEngineFactory<br/>creates engine variants]
+    Engine --> Core[MdbSqlDatabase<br/>OLTP]
+    Engine --> Olap[OlapMdbDatabase<br/>Window Functions / CTEs]
+    Engine --> Dialect[MdbDialectDatabase<br/>Oracle / MySQL / PostgreSQL]
+    Engine --> Stream[StreamingMdbDatabase<br/>Tumbling / Hopping Windows]
+    Core --> Schema[MdbBackedSchema<br/>Lazy-loaded from MDB]
+    Schema --> Table[TrackingTable<br/>Mirrors DML to MDB]
+    Table -->|RowStore| MDB[(MDB Column Store<br/>Fragments + TableDescriptor)]
+```
+
+### Module Dependencies
+
+```mermaid
+flowchart BT
+    BRIDGE[mdb-sql-bridge<br/>TrackingTable · Schema · Factory]
+    SERVER[mdb-sql-server<br/>PG Wire v3 · Session · Config]
+    INTEGRATION[mdb-sql-integration<br/>Integration Tests]
+    PEXSQL[ssg:pex-sql-core<br/>InMemoryDatabase · Schema · Table]
+    PEXOLAP[ssg:pex-sql-olap<br/>OlapDatabase · Window Functions]
+    PEXDIALECTS[ssg:pex-sql-dialects<br/>DialectDatabase]
+    MDB[ssg:mdb-api<br/>ColumnStore · RowStore · TableDescriptor]
+
+    BRIDGE --> PEXSQL
+    BRIDGE --> PEXOLAP
+    BRIDGE --> PEXDIALECTS
+    BRIDGE --> MDB
+    SERVER --> BRIDGE
+    INTEGRATION --> BRIDGE
+    INTEGRATION --> SERVER
+```
+
+### DML Mutation Flow
+
+```mermaid
+sequenceDiagram
+    participant Client as SQL Client
+    participant PEX as PEX SQL Engine
+    participant TT as TrackingTable
+    participant RS as MDB RowStore
+    participant FS as MDB FragmentStore
+
+    Client->>PEX: INSERT INTO t VALUES (1, 'Alice')
+    PEX->>TT: addRow(row)
+    TT->>TT: add to in-memory PEX table
+    TT->>RS: addRow(fragmentId, values)
+    RS->>FS: persist to column store
+    TT-->>PEX: rowId
+    PEX-->>Client: ok (1 row affected)
+```
+
+### Type Mapping
+
+```mermaid
+flowchart LR
+    SQL_DATE[SQL DATE] -->|epoch days| LONG[MDB LONG]
+    SQL_TS[SQL TIMESTAMP] -->|epoch ms| LONG
+    SQL_TIME[SQL TIME] -->|ms since midnight| LONG
+    SQL_DEC[SQL DECIMAL] -->|serialized| BYTE_ARRAY[MDB BYTE_ARRAY]
+    SQL_BLOB[SQL BLOB] --> BYTE_ARRAY
+    SQL_INT[SQL INTEGER] --> INT[MDB INT]
+    SQL_LONG[SQL BIGINT] --> LONG2[MDB LONG]
+    SQL_FLOAT[SQL FLOAT] --> FLOAT[MDB FLOAT]
+    SQL_DOUBLE[SQL DOUBLE] --> DOUBLE[MDB DOUBLE]
+    SQL_STR[SQL VARCHAR] --> STRING[MDB STRING]
+    SQL_BOOL[SQL BOOLEAN] --> BOOL[MDB BOOLEAN]
+```
+
+---
+
+<a id="module-layout"></a>
+## Module Layout
+
+| Module | Artifact | Description |
+|--------|----------|-------------|
+| **mdb-sql-bridge** | `ssg:mdb-sql-bridge` | Core bridge: TrackingTable, MdbBackedSchema, engine factory, type conversions, DDL bridge |
+| **mdb-sql-server** | `ssg:mdb-sql-server` | PostgreSQL wire protocol v3 TCP server, per-connection session handler, type mapper |
+| **mdb-sql-integration** | `ssg:mdb-sql-integration` | Integration tests: DDL/DML, SELECT, OLAP, multi-dialect |
+| **mdb-sql-benchmarks** | `ssg:mdb-sql-benchmarks` | JFR-based benchmarks: engine variants, dialect comparison, query complexity ladder |
+| **mdb-nosql-bridge** | `ssg:mdb-nosql-bridge` | MDB-backed NoSQL engine: TrackingNoSqlCollection, MdbNoSqlDatabase, MdbCollectionSerializer, SimpleJson serializer |
+| **mdb-nosql-integration** | `ssg:mdb-nosql-integration` | NoSQL integration tests: MongoDB, Cassandra, persistence, compliance (114 tests) |
+
+---
+
+<a id="quick-start"></a>
+## Quick Start
+
+### Maven
+
+```xml
+<!-- Core bridge only -->
+<dependency>
+    <groupId>ssg</groupId>
+    <artifactId>mdb-sql-bridge</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+</dependency>
+
+<!-- Add the wire server if you need PostgreSQL wire protocol access -->
+<dependency>
+    <groupId>ssg</groupId>
+    <artifactId>mdb-sql-server</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+</dependency>
+```
+
+### Gradle
+
+```kotlin
+repositories {
+    mavenLocal()   // required — ssg artifacts are not published to Maven Central
+    mavenCentral()
+}
+
+dependencies {
+    // Core bridge only
+    implementation("ssg:mdb-sql-bridge:1.0.0-SNAPSHOT")
+
+    // Add the wire server if you need PostgreSQL wire protocol access
+    implementation("ssg:mdb-sql-project-server:1.0.0-SNAPSHOT")
+}
+```
+
+> **Note:** Java 25 is required. MDB and PEX artifacts must be installed to the local Maven repository first (`mvn install` in the MDB and PEX projects).
+
+---
+
+<a id="usage"></a>
+## Usage
+
+<a id="core-engine"></a>
+### Core Engine (OLTP)
+
+Create an OLTP engine backed by MDB and execute SQL:
+
+```java
+import ssg.mdb.sql.bridge.DialectEngineFactory;
+import ssg.mdb.api.MdbNamespace;
+
+// Set up MDB namespace (use InMemoryNamespace for tests)
+MdbNamespace namespace = new InMemoryMdbNamespace();
+
+// Create a factory for this namespace
+var factory = new DialectEngineFactory(namespace);
+
+// Create an OLTP engine (standard SQL with MDB storage)
+try (var db = factory.createOltpEngine()) {
+    // DDL
+    db.execute("CREATE TABLE employees (id INTEGER, name VARCHAR(100), dept VARCHAR(50))");
+
+    // DML
+    db.execute("INSERT INTO employees VALUES (1, 'Alice', 'Engineering')");
+    db.execute("INSERT INTO employees VALUES (2, 'Bob', 'Marketing')");
+
+    // Query
+    var result = db.execute("SELECT name, dept FROM employees WHERE dept = 'Engineering'");
+}
+```
+
+<a id="olap-engine"></a>
+### OLAP Engine
+
+Use the OLAP engine for window functions, CTEs, and multi-dimensional aggregation:
+
+```java
+try (var db = factory.createOlapEngine()) {
+    db.execute("CREATE TABLE sales (id INT, region VARCHAR(20), amount INT)");
+    db.execute("INSERT INTO sales VALUES (1, 'East', 100)");
+    db.execute("INSERT INTO sales VALUES (2, 'East', 200)");
+    db.execute("INSERT INTO sales VALUES (3, 'West', 150)");
+
+    // Window function: running total per region
+    var result = db.execute("""
+        SELECT id, region, amount,
+               SUM(amount) OVER (PARTITION BY region ORDER BY id) AS running_total
+        FROM sales
+        """);
+
+    // CTE query
+    var cteResult = db.execute("""
+        WITH regional_totals AS (
+            SELECT region, SUM(amount) AS total
+            FROM sales
+            GROUP BY region
+        )
+        SELECT * FROM regional_totals ORDER BY total DESC
+        """);
+
+    // ROLLUP for subtotals
+    var rollupResult = db.execute("""
+        SELECT region, SUM(amount)
+        FROM sales
+        GROUP BY ROLLUP(region)
+        """);
+}
+```
+
+<a id="multi-dialect-engine"></a>
+### Multi-Dialect Engine
+
+Access Oracle, MySQL, or PostgreSQL dialect features:
+
+```java
+import ssg.mdb.sql.bridge.MdbDialectDatabase;
+import ssg.pex.sql.dialects.DialectDatabase.DialectType;
+
+try (var db = factory.createDialectEngine(DialectType.POSTGRESQL)) {
+    db.execute("CREATE TABLE products (id INT, name VARCHAR(100), price DOUBLE)");
+    db.execute("INSERT INTO products VALUES (1, 'Widget', 9.99)");
+
+    // PostgreSQL-specific: ON CONFLICT upsert
+    db.execute("""
+        INSERT INTO products VALUES (1, 'Widget', 12.99)
+        ON CONFLICT (id) DO UPDATE SET price = 12.99
+        """);
+
+    // PostgreSQL-specific: type cast and ILIKE
+    db.execute("SELECT name, price::INT FROM products WHERE name ILIKE '%widget%'");
+}
+
+try (var db = factory.createDialectEngine(DialectType.ORACLE)) {
+    db.execute("CREATE TABLE emp (id INT, name VARCHAR(50), mgr_id INT)");
+    // Oracle CONNECT BY hierarchical query
+    db.execute("SELECT * FROM emp CONNECT BY PRIOR id = mgr_id START WITH mgr_id IS NULL");
+}
+```
+
+<a id="mixed-engine-set"></a>
+### Mixed Engine Set
+
+Get all engine types sharing one MDB namespace:
+
+```java
+import ssg.mdb.sql.bridge.MdbEngineSet;
+
+MdbEngineSet engines = factory.createEngineSet();
+
+// Use OLTP for writes
+try (var oltp = engines.oltpEngine()) {
+    oltp.execute("CREATE TABLE orders (id INT, status VARCHAR(20), amount DOUBLE)");
+    oltp.execute("INSERT INTO orders VALUES (1, 'NEW', 99.99)");
+}
+
+// Use OLAP for analytics on the same data
+try (var olap = engines.olapEngine()) {
+    var result = olap.execute("""
+        SELECT status, SUM(amount) AS total,
+               RANK() OVER (ORDER BY SUM(amount) DESC) AS rank
+        FROM orders
+        GROUP BY status
+        """);
+}
+```
+
+<a id="postgresql-wire-server"></a>
+### PostgreSQL Wire Server
+
+Start an MDB-backed PostgreSQL wire protocol server:
+
+```java
+import ssg.mdb.sql.server.MdbSqlServer;
+import ssg.mdb.sql.server.MdbSqlServerConfig;
+
+MdbSqlServerConfig config = MdbSqlServerConfig.builder()
+    .host("localhost")
+    .port(5432)
+    .fragmentStore(fragmentStore)
+    .descriptorStore(descriptorStore)
+    .txManager(null)
+    .basePath(basePath)
+    .defaultNamespace("public")
+    .defaultDialect(DialectDatabase.DialectType.POSTGRESQL)
+    .build();
+
+// Default (BlockingTransport — ServerSocketChannel + virtual threads):
+try (MdbSqlServer server = MdbSqlServer.start(config)) {
+    // psql -h localhost -p 5432 -U test
+}
+
+// With lego-flow transport:
+try (MdbSqlServer server = MdbSqlServer.start(config, new LegoFlowTransport("localhost", 5432))) {
+    // lego-flow ServiceContext lifecycle integration
+}
+```
+
+#### Networking Architecture
+
+The server's networking layer is abstracted behind `NetworkTransport`:
+
+```mermaid
+flowchart LR
+    MdbSqlServer -->|"start(config, transport)"| NetworkTransport
+    NetworkTransport -->|"start(ConnectionHandler)"| AcceptLoop[Accept Loop<br/>virtual thread]
+    AcceptLoop -->|"DataChannel per connection"| PgWireSession
+```
+
+| Transport | Description |
+|-----------|-------------|
+| `BlockingTransport` | Default; `ServerSocketChannel` blocking + virtual threads |
+| `LegoFlowTransport` | lego-flow `ServiceContext` + `ProcessorStatistics` integration |
+| Custom `NetworkTransport` | Implement the interface for TLS, QUIC, or any other transport |
+
+<a id="distributed-sql-usage"></a>
+### Distributed SQL
+
+Run MDB-SQL as a multi-node cluster with one MASTER and one or more REMOTEs. Each node serves SQL on its own port. REMOTE writes are pushed to master synchronously on commit via `TxAwareRemoteFragmentStore`. The master materializes each committed delta into `_live` so subsequent SELECT queries see the data immediately.
+
+```java
+// Topology
+NodeDescriptor masterDesc = new NodeDescriptor("master", "localhost", 5432, NodeRole.MASTER, NodeStatus.STARTING);
+NodeDescriptor remoteDesc = new NodeDescriptor("remote-0", "localhost", 5433, NodeRole.REMOTE, NodeStatus.STARTING);
+List<NodeDescriptor> allNodes = List.of(masterDesc, remoteDesc);
+
+// Both nodes share the same schema directory (or use identical schemas)
+TableDescriptorStore sharedSchema = new FileTableDescriptorStore(schemaDir);
+
+// Start MASTER (coordination on port 5433)
+MdbSqlServerConfig masterCfg = MdbSqlServerConfig.builder()
+    .host("localhost").port(5432)
+    .descriptorStore(sharedSchema).basePath(masterDataDir)
+    .defaultNamespace("public")
+    .defaultDialect(DialectDatabase.DialectType.POSTGRESQL)
+    .clusterConfig(DistributedConfig.of(masterDesc, allNodes))
+    .build();
+try (MdbSqlServer master = MdbSqlServer.start(masterCfg)) {
+    // Start REMOTE (connects to master:5433)
+    MdbSqlServerConfig remoteCfg = MdbSqlServerConfig.builder()
+        .host("localhost").port(5434)
+        .descriptorStore(sharedSchema).basePath(remoteDataDir)
+        .defaultNamespace("public")
+        .defaultDialect(DialectDatabase.DialectType.POSTGRESQL)
+        .clusterConfig(DistributedConfig.of(remoteDesc, allNodes))
+        .build();
+    try (MdbSqlServer remote = MdbSqlServer.start(remoteCfg)) {
+        // SQL clients connect to :5432 (master) or :5434 (remote)
+        // INSERT on remote is pushed to master; SELECT on master sees it
+    }
+}
+```
+
+See [`doc/DISTRIBUTED.md`](doc/DISTRIBUTED.md) for full architecture documentation, C++ master integration, and API recommendations.
+
+---
+
+<a id="type-mappings"></a>
+## Type Mappings
+
+`SqlTypeConversions` is the single source of truth for SQL ↔ MDB type translation:
+
+| SQL Type | MDB Type | Conversion |
+|----------|----------|------------|
+| INTEGER | INT | direct |
+| BIGINT | LONG | direct |
+| FLOAT | FLOAT | direct |
+| DOUBLE | DOUBLE | direct |
+| VARCHAR / TEXT | STRING | direct |
+| BOOLEAN | BOOLEAN | direct |
+| DATE | LONG | epoch days |
+| TIMESTAMP | LONG | epoch milliseconds |
+| TIME | LONG | milliseconds since midnight |
+| DECIMAL / NUMERIC | BYTE_ARRAY | serialized BigDecimal bytes |
+| BLOB / BINARY | BYTE_ARRAY | raw bytes |
+
+---
+
+<a id="configuration-reference"></a>
+## Configuration Reference
+
+`MdbSqlServerConfig` is built using a fluent builder:
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `host` | `String` | `"localhost"` | TCP bind address |
+| `port` | `int` | `5432` | TCP listen port |
+| `namespace` | `MdbNamespace` | required | MDB namespace to serve |
+| `engineType` | `EngineType` | `OLTP` | Engine variant (OLTP, OLAP, DIALECT_*, MIXED) |
+| `maxConnections` | `int` | `100` | Maximum concurrent connections |
+| `queryTimeoutMs` | `long` | `30_000` | Per-query timeout in milliseconds |
+
+```java
+MdbSqlServerConfig config = MdbSqlServerConfig.builder()
+    .host("0.0.0.0")
+    .port(15432)
+    .namespace(namespace)
+    .engineType(EngineType.OLAP)
+    .maxConnections(50)
+    .queryTimeoutMs(60_000L)
+    .build();
+```
+
+---
+
+<a id="building-and-running"></a>
+## Building and Running
+
+### Prerequisites
+
+- **JDK 24**
+- **Maven 3.9+** or **Gradle 8.14+** (Gradle wrapper included — no separate install needed)
+- MDB and PEX artifacts installed in local Maven repository (`mvn install` in those projects first)
+
+### Maven
+
+```bash
+# Full build with tests
+mvn clean verify
+
+# Skip tests
+mvn clean package -DskipTests
+
+# Run integration tests only
+mvn test -pl mdb-sql-integration
+
+# Run bridge unit tests
+mvn test -pl mdb-sql-bridge
+```
+
+### Gradle
+
+```bash
+# Full build with tests
+./gradlew build
+
+# Skip tests
+./gradlew build -x test
+
+# Compile only (all modules)
+./gradlew classes
+
+# Run all tests
+./gradlew test
+
+# Run a specific module's tests
+./gradlew :mdb-sql-integration:test
+./gradlew :mdb-sql-bridge:test
+
+# Run benchmarks
+./gradlew :mdb-sql-benchmarks:test
+
+# List all tasks
+./gradlew tasks
+```
+
+---
+
+<a id="nosql-support"></a>
+## NoSQL Support
+
+MDB-SQL now supports MongoDB and Cassandra dialect NoSQL databases backed by MDB
+fragment storage. The `mdb-nosql-bridge` module wraps PEX NoSQL with MDB persistence;
+`mdb-nosql-integration` provides 114 integration tests.
+
+See [`doc/NOSQL_COMPLIANCE.md`](doc/NOSQL_COMPLIANCE.md) for the full feature support matrix.
+
+### MongoDB via MDB
+
+```java
+import ssg.mdb.nosql.bridge.NoSqlDialectFactory;
+import ssg.pex.nosql.Document;
+import ssg.pex.nosql.dialects.mongodb.MongoQuery;
+import ssg.pex.nosql.dialects.mongodb.MongoUpdate;
+
+var factory = new NoSqlDialectFactory(fragmentStore, "public");
+var mongo   = factory.createMongoDb();
+var orders  = mongo.getMongoCollection("orders");
+
+// Insert
+orders.insertOne(Document.of("orderId", 1, "status", "NEW", "amount", 99.99));
+orders.insertMany(List.of(
+    Document.of("orderId", 2, "status", "NEW",  "amount", 45.00),
+    Document.of("orderId", 3, "status", "DONE", "amount", 120.00)
+));
+
+// Query
+var pending = orders.find(MongoQuery.eq("status", "NEW")).toList();
+var large   = orders.find(MongoQuery.gt("amount", 50.0)).toList();
+
+// Update
+orders.updateMany(MongoQuery.eq("status", "NEW"), MongoUpdate.set("status", "PROCESSING"));
+
+// Persist to MDB
+var mdbDb = factory.createDatabase(NoSqlDialect.MONGODB);
+// ... insert via mdbDb.getCollection("orders") ...
+mdbDb.commitAll();       // flush to MDB fragments
+mdbDb.loadCollection("orders");  // reload from MDB on next startup
+```
+
+### Cassandra via MDB
+
+```java
+var factory = new NoSqlDialectFactory(fragmentStore, "public");
+var cass    = factory.createCassandra();
+var session = cass.connect("inventory");
+
+session.execute("CREATE TABLE items (id INT PRIMARY KEY, name TEXT, qty INT)");
+session.execute("INSERT INTO items (id, name, qty) VALUES (1, 'Widget', 100)");
+var rs = session.execute("SELECT * FROM items WHERE qty > 50 ALLOW FILTERING");
+```
+
+### Gradle
+
+```kotlin
+dependencies {
+    implementation("ssg:mdb-nosql-bridge:1.0.0-SNAPSHOT")
+    testImplementation("ssg:mdb-nosql-integration:1.0.0-SNAPSHOT")
+}
+```
+
+---
+
+<a id="testing"></a>
+## Testing
+
+| Module | Tests | Focus |
+|--------|------:|-------|
+| mdb-sql-integration | 36 | DDL/DML, SELECT, OLAP, multi-dialect, network, PG wire |
+| mdb-sql-integration (distributed) | 7 | Master/remote cluster, delta propagation, VACUUM, roles |
+| mdb-sql-integration (temp namespace) | 10 | CREATE TEMP TABLE, cleanup, FK guard, dialect variants |
+| mdb-sql-integration (dialect compliance) | 83 | Full dialect matrix: DDL, DML, Upsert, OLAP, FK, dialect differences |
+| mdb-sql-benchmarks | 17 | Engine variants, dialect comparison, temp table throughput, partial fragments |
+| mdb-nosql-integration | 26 | MongoDB CRUD, query operators, update operators, aggregation pipeline, persistence |
+| mdb-nosql-integration (Cassandra) | 20 | DDL, DML, SELECT WHERE, prepared statements, batch CQL, persistence |
+| mdb-nosql-integration (compliance) | 42 | Cross-dialect: MongoDb (15), Cassandra (14), DialectDifferences (13) |
+| mdb-nosql-integration (persistence) | 17 | SimpleJson, serializer, tracking IDs, commitAll, reload |
+| mdb-nosql-integration (benchmark) | 9 | 10k insert, filter query, aggregation, commitAll timing |
+| **Total** | **281** | |
+
+Testing stack: **JUnit 5**, **AssertJ**.
+
+All integration tests use `InMemoryFragmentStore` for volatile MDB storage — no disk setup required.
+
+---
+
+<a id="project-structure"></a>
+## Project Structure
+
+```
+MDB-SQL/
+  pom.xml                      ← Maven root
+  build.gradle.kts             ← Gradle root
+  settings.gradle.kts          ← Gradle module declarations
+  gradle.properties            ← Gradle version pins
+  gradlew                      ← Gradle wrapper script
+  gradle/wrapper/
+    gradle-wrapper.jar
+    gradle-wrapper.properties
+  .gitignore
+  README.md
+  REQUIREMENTS.md
+  doc/COMPLIANCE.md
+  CLAUDE.md
+  doc/
+    MDB_SQL.plan
+    DISTRIBUTED.md
+  costs/
+    BUILD_COST_REPORT.md
+  mdb-sql-bridge/
+    pom.xml
+    build.gradle.kts
+    README.md
+    src/main/java/ssg/mdb/sql/bridge/
+      TrackingTable.java
+      MdbBackedSchema.java
+      MdbSqlDatabase.java
+      MdbDialectDatabase.java
+      OlapMdbDatabase.java
+      StreamingMdbDatabase.java
+      MdbEngineSet.java
+      DialectEngineFactory.java
+      SqlTypeConversions.java
+      MdbSchemaAdapter.java
+      MdbDdlBridge.java
+      MdbPredicateTranslator.java
+      SqlTransaction.java
+      DistributedSqlNode.java
+      DistributedSqlTransactionManager.java
+      TxAwareRemoteFragmentStore.java
+      AutoMaterializingFragmentStore.java
+      RemoteTransactionManager.java
+      RemoteAutoCommitRowStore.java
+  mdb-sql-server/
+    pom.xml
+    build.gradle.kts
+    README.md
+    src/main/java/ssg/mdb/sql/server/
+      MdbSqlServer.java
+      PgWireSession.java
+      MdbSqlServerConfig.java
+      PgTypeMapper.java
+  mdb-sql-integration/
+    pom.xml
+    build.gradle.kts
+    README.md
+    src/test/java/ssg/mdb/sql/integration/
+      IntegrationTestBase.java
+      DdlDmlBasicTest.java
+      SelectQueryTest.java
+      OlapTest.java
+      DialectTest.java
+```
+
+---
+
+<a id="roadmap"></a>
+## Roadmap
+
+- [x] **Distributed multi-node SQL** — MASTER + REMOTE nodes, delta push, auto-materialize (commit 6)
+- [x] **Temporary namespace (`_temp`)** — `CREATE TEMP TABLE` / `TEMPORARY` / Oracle GTT / MSSQL `#t`; session-scoped, never pushed to master; FK guard (commit 7)
+- [ ] MDB predicate pushdown for WHERE clause (use MdbPredicateTranslator)
+- [ ] Connection pooling in MdbSqlServer
+- [ ] TLS support in the wire protocol server
+- [ ] COPY protocol for bulk data loading
+- [ ] Prepared statement caching per connection
+- [ ] Metrics / telemetry endpoint
+- [ ] Native JDBC driver using PG wire protocol
+
+---
+
+<a id="authors"></a>
+## Authors
+
+- **Sergey Sidorov** — architecture, implementation, and tests

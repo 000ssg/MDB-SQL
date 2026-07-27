@@ -1,0 +1,114 @@
+# mdb-sql-integration
+
+Integration tests for MDB-SQL. Tests exercise the full stack from SQL text through the bridge engine to MDB storage and back.
+
+> **Test inventory and design details**: [CODE_OVERVIEW.md](doc/CODE_OVERVIEW.md)
+
+---
+
+## Purpose
+
+This module contains integration tests that verify the MDB-SQL bridge works end-to-end. All tests use `InMemoryFragmentStore` for volatile MDB storage — no filesystem or external services required.
+
+---
+
+## Test Classes
+
+### IntegrationTestBase
+
+Base class for all integration tests. Sets up a `DialectEngineFactory` backed by an `InMemoryMdbNamespace` before each test and tears it down after. Provides helper methods for common setup patterns.
+
+```java
+class MyTest extends IntegrationTestBase {
+    @Test
+    void testSomething() {
+        // factory, namespace are available from IntegrationTestBase
+        try (var db = factory.createOltpEngine()) {
+            db.execute("CREATE TABLE t (id INT)");
+            // ...
+        }
+    }
+}
+```
+
+### DdlDmlBasicTest
+
+Tests DDL and DML fundamentals:
+- `testCreateTableAndInsert` — CREATE TABLE, INSERT, SELECT *
+- `testUpdate` — UPDATE with WHERE
+- `testDelete` — DELETE with WHERE
+- `testDropTable` — DROP TABLE removes table from MDB schema
+
+### SelectQueryTest
+
+Tests SQL query capabilities:
+- `testSelectWithWhere` — WHERE clause filtering
+- `testSelectWithOrderBy` — ORDER BY ASC/DESC
+- `testSelectWithGroupBy` — GROUP BY + COUNT, SUM
+- `testSelectWithLimit` — LIMIT + OFFSET
+
+### OlapTest
+
+Tests OLAP engine features:
+- `testWindowFunction` — SUM OVER (PARTITION BY ... ORDER BY ...)
+- `testCte` — WITH clause (non-recursive CTE)
+- `testRollup` — GROUP BY ROLLUP for subtotals
+
+### DialectTest
+
+Tests multi-dialect SQL:
+- `testOracleConnectBy` — hierarchical query with CONNECT BY PRIOR
+- `testMysqlReplace` — REPLACE INTO (upsert)
+- `testPostgresqlOnConflict` — INSERT ... ON CONFLICT DO UPDATE
+
+---
+
+## Running Tests
+
+```bash
+# All integration tests (from project root)
+mvn test -pl mdb-sql-integration
+
+# All tests in the project
+mvn test
+```
+
+---
+
+## Test Infrastructure
+
+- **InMemoryFragmentStore** — volatile MDB fragment storage, no disk I/O
+- **InMemoryMdbNamespace** — in-memory MDB namespace for schema + data
+- **JUnit 5** — test framework (`@Test`, `@BeforeEach`, `@AfterEach`)
+- **AssertJ** — fluent assertions (`assertThat(...)`)
+
+---
+
+## Adding New Tests
+
+1. Extend `IntegrationTestBase`
+2. Use `factory.create*Engine()` to get the engine under test
+3. Write SQL against the engine
+4. Assert results using AssertJ
+5. Add the test class name and count to `REQUIREMENTS.md` + `README.md` at root level
+
+```java
+class NewFeatureTest extends IntegrationTestBase {
+
+    @Test
+    void testNewFeature() {
+        // Given
+        try (var db = factory.createOltpEngine()) {
+            db.execute("CREATE TABLE t (id INT, val VARCHAR(50))");
+            db.execute("INSERT INTO t VALUES (1, 'hello')");
+
+            // When
+            var result = db.execute("SELECT * FROM t WHERE id = 1");
+
+            // Then
+            assertThat(result.isSuccess()).isTrue();
+            // ... more assertions
+        }
+    }
+}
+```

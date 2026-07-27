@@ -1,0 +1,394 @@
+# MDB-SQL Project Plan
+
+## Prerequisite
+
+This project is created only after the MDB Extension Plan (`MDB_EXTENSION.plan`) is fully
+implemented and its gate criteria are met. MDB-SQL depends on the `sql/api`, `sql/core`,
+and `sql/server` modules produced by that plan.
+
+---
+
+## Goal
+
+`MDB-SQL` is a standalone project that wires PEX-SQL's full SQL execution stack
+(parser, dialects, OLAP, streaming) onto MDB's column-store backend.
+It exposes:
+1. An embeddable `MdbSqlDatabase` Java API
+2. A network server using PostgreSQL wire protocol (enabling psql, JDBC, any PG client)
+3. Concurrent engine types (OLTP / OLAP / Streaming) backed by the same MDB instance
+
+---
+
+## Project Structure
+
+```
+/Users/sergey.sidorov/NetBeansProjects/MDB-SQL/
+├── pom.xml                    (parent, packaging=pom)
+├── mdb-sql-bridge/            (core adapter: PEX-SQL ↔ MDB storage)
+├── mdb-sql-server/            (PostgreSQL wire protocol network server)
+└── mdb-sql-integration/       (cross-module integration tests)
+```
+
+### Dependency graph
+
+```
+pex-sql-core ──┐
+pex-sql-olap ──┤
+pex-sql-streaming ──┤     mdb-sql-bridge ──► mdb-sql-server
+pex-sql-dialects ──┤          ▲
+                   │          │
+mdb-api ───────────┤    mdb-sql-integration
+mdb-core ──────────┤
+sql/api ────────────┤
+sql/core ────────────┘
+```
+
+---
+
+## Module: `mdb-sql-bridge`
+
+This is the central module. It replaces `InMemoryDatabase`'s in-process row storage with
+MDB column-store storage, while reusing all of PEX-SQL's parsers and executors unchanged.
+
+### Key design constraint
+
+PEX-SQL executors operate on `Table { List<Column>, List<Row> }`.
+Instead of replacing these types, `mdb-sql-bridge` provides a `MdbTableBackend` that
+lazily loads and caches rows from MDB into PEX-SQL `Row`/`Table` objects for the duration
+of a query, then writes mutations back at commit time. This keeps PEX-SQL internals
+completely unmodified.
+
+### 1. `MdbTableBackend`
+
+File: `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/MdbTableBackend.java`
+
+```java
+public class MdbTableBackend {
+    private final RowStore rowStore;
+    private final SchemaView schemaView;
+    private final String snapshot;
+
+    /** Load all rows of a table into a PEX-SQL Table object. Used by QueryExecutor. */
+    public Table loadTable(String namespace, String tableName);
+
+    /** Write PEX-SQL Table mutations (inserted/updated/deleted rows) back to MDB. */
+    public void flushMutations(String namespace, String tableName,
+                               List<Row> inserted, List<Long> deletedRowIds,
+                               Map<Long, Row> updated);
+}
+```
+
+Row identity bridge: each PEX-SQL `Row` is extended with a `long rowId` attribute stored
+in a synthetic `_rowid` column that is invisible to SQL but carried through executors.
+On flush, `rowId` drives `RowStore.updateRow` / `deleteRow` calls.
+
+### 2. `MdbSqlDatabase`
+
+File: `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/MdbSqlDatabase.java`
+
+```java
+/**
+ * Top-level SQL database backed by MDB storage.
+ * Wraps PEX-SQL InMemoryDatabase but routes storage I/O through MdbTableBackend.
+ *
+ * Supports multiple concurrent engine types on different namespaces or the same namespace.
+ */
+public class MdbSqlDatabase implements AutoCloseable {
+
+    /**
+     * Execute any SQL string. Dialect is determined at construction time.
+     * Returns QueryResult (SELECT) or DmlResult (INSERT/UPDATE/DELETE/DDL).
+     */
+    public Result<Object> execute(String sql);
+
+    /** Execute a pre-parsed AST node (avoids re-parsing for prepared statements). */
+    public Result<Object> execute(SqlNode node);
+
+    /** Begin a SQL transaction. Returns a handle for commit/rollback. */
+    public SqlTransaction beginTransaction(IsolationLevel level);
+
+    public void close();
+}
+```
+
+### 3. `DialectEngineFactory`
+
+File: `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/DialectEngineFactory.java`
+
+Factory for creating `MdbSqlDatabase` instances bound to specific engine types.
+Multiple instances can share the same underlying `DatabaseImpl`.
+
+```java
+public class DialectEngineFactory {
+
+    /**
+     * Standard OLTP engine with dialect support.
+     * Uses the specified namespace as the default schema.
+     */
+    public static MdbSqlDatabase oltp(DatabaseImpl mdb, DialectType dialect,
+                                      String defaultNamespace);
+
+    /**
+     * OLAP engine: adds window functions, CTEs, ROLLUP/CUBE, MERGE, PIVOT.
+     * Routes SELECT to OlapDatabase; DML still uses standard path.
+     */
+    public static MdbSqlDatabase olap(DatabaseImpl mdb, DialectType dialect,
+                                      String defaultNamespace);
+
+    /**
+     * Streaming engine: registers stream sources backed by MDB append-only tables.
+     * Uses StreamingDatabase internally; ingest goes through BufferingStreamIngester.
+     */
+    public static MdbSqlDatabase streaming(DatabaseImpl mdb, String streamNamespace);
+
+    /**
+     * Mixed engine: same MDB instance, separate namespace per engine type.
+     * All three engines share transactional snapshots.
+     */
+    public static MdbEngineSet mixed(DatabaseImpl mdb,
+                                     String oltpNamespace,
+                                     String olapNamespace,
+                                     String streamNamespace,
+                                     DialectType dialect);
+}
+```
+
+`MdbEngineSet` holds references to all three engines and exposes them individually:
+```java
+public record MdbEngineSet(
+    MdbSqlDatabase oltp,
+    MdbSqlDatabase olap,
+    MdbSqlDatabase streaming
+) implements AutoCloseable {}
+```
+
+### 4. `MdbSchemaAdapter`
+
+File: `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/MdbSchemaAdapter.java`
+
+Translates between MDB `TableDescriptor`/`ColumnDescriptor` and PEX-SQL `Schema`/`Table`/`Column`.
+
+- `toSchema(String snapshot, String namespace)` → PEX-SQL `Schema`
+- `toPexTable(TableDescriptor)` → PEX-SQL `Table` (empty rows; columns only)
+- `fromPexTable(String ns, Table)` → `TableDescriptor` (for DDL write-back)
+- `toPexColumn(ColumnDescriptor)` → PEX-SQL `Column`
+- `fromPexColumn(Column)` → `ColumnDescriptor` (uses `SqlTypeRegistry`)
+
+### 5. `MdbDdlBridge`
+
+File: `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/MdbDdlBridge.java`
+
+Intercepts PEX-SQL DDL execution results and applies them to MDB:
+
+```java
+public class MdbDdlBridge implements SchemaChangeListener {
+    // Called when PEX-SQL DdlExecutor creates a table
+    public void onCreateTable(String snapshot, TableDescriptor descriptor);
+
+    // Called when PEX-SQL DdlExecutor drops a table
+    public void onDropTable(String snapshot, String namespace, String table);
+
+    // Called on ALTER TABLE
+    public void onAddColumn(...);
+    public void onDropColumn(...);
+}
+```
+
+### 6. `MdbPredicateTranslator`
+
+File: `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/MdbPredicateTranslator.java`
+
+Translates a PEX-SQL `SqlExpression` WHERE clause to a `FragmentSearchRequest` when possible,
+enabling MDB zone-map fragment skipping and index lookup before full row decode.
+
+```java
+public class MdbPredicateTranslator {
+    /** Returns a search request if the expression is a simple column comparison/range on an
+        indexed column. Returns Optional.empty() if pushdown is not possible — caller falls
+        back to full scan + post-filter. */
+    public Optional<FragmentSearchRequest> tryPush(
+            String snapshot, String ns, String table,
+            SqlExpression where, TableDescriptor descriptor);
+}
+```
+
+Handles:
+- `col = literal` → `CONTAINING`
+- `col > literal` → `ABOVE`
+- `col BETWEEN a AND b` → `IN_RANGE`
+- Compound AND where one branch is pushable (push that branch; filter rest in memory)
+
+### 7. `SqlTransaction`
+
+File: `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/SqlTransaction.java`
+
+Wraps MDB `Transaction` + PEX-SQL `TransactionManager` into a unified handle:
+
+```java
+public class SqlTransaction {
+    public void commit();
+    public void rollback();
+    public void savepoint(String name);
+    public void rollbackToSavepoint(String name);
+    public IsolationLevel isolationLevel();
+}
+```
+
+MDB's snapshot-isolation transaction is started when `SqlTransaction` is created.
+PEX-SQL's change log tracks in-memory row mutations within the snapshot.
+On commit: flushes row mutations to MDB via `RowStore`, then calls `TransactionManager.commit()`.
+
+### 8. Type conversion utilities
+
+File: `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/SqlTypeConversions.java`
+
+SQL-side conversions between Java types and MDB LONG/BYTE_ARRAY:
+
+```java
+public final class SqlTypeConversions {
+    // DATE ↔ LONG (epoch days)
+    public static long dateToLong(LocalDate date);
+    public static LocalDate longToDate(long epochDay);
+
+    // TIMESTAMP ↔ LONG (epoch ms)
+    public static long timestampToLong(LocalDateTime dt);
+    public static LocalDateTime longToTimestamp(long epochMs);
+
+    // TIME ↔ LONG (ms since midnight)
+    public static long timeToLong(LocalTime time);
+    public static LocalTime longToTime(long msOfDay);
+
+    // DECIMAL ↔ byte[] (delegates to DECIMAL case in ColumnValueEncoder)
+    public static byte[] decimalToBytes(BigDecimal value, int scale);
+    public static BigDecimal bytesToDecimal(byte[] bytes);
+}
+```
+
+These are called in `MdbTableBackend` when converting between `Object[]` (MDB layer)
+and PEX-SQL typed `Row` values. No conversion happens inside MDB itself.
+
+---
+
+## Module: `mdb-sql-server`
+
+Depends on: `mdb-sql-bridge`, `mdb-server-java`
+
+Exposes MDB-SQL over the PostgreSQL extended query protocol so any PG-compatible client
+(psql, JDBC, DBeaver, etc.) can connect without a custom driver.
+
+### 9. `MdbSqlServer`
+
+File: `mdb-sql-server/src/main/java/ssg/mdb/sql/server/MdbSqlServer.java`
+
+```java
+public class MdbSqlServer {
+    public static MdbSqlServer start(MdbSqlServerConfig config);
+    public void stop();
+}
+
+public record MdbSqlServerConfig(
+    int port,                      // default 5432
+    String host,                   // default "localhost"
+    DatabaseImpl mdb,
+    DialectType defaultDialect,    // default POSTGRESQL (most compatible with PG wire)
+    boolean olapEnabled,
+    boolean streamingEnabled,
+    String defaultNamespace
+) {}
+```
+
+### 10. `PgWireSession`
+
+File: `mdb-sql-server/src/main/java/ssg/mdb/sql/server/PgWireSession.java`
+
+Per-connection state machine implementing PostgreSQL frontend/backend protocol v3:
+
+- **Startup**: authentication (cleartext or trust), parameter status, backend key
+- **Simple query** (`Q` message): parse → execute → `RowDescription` + `DataRow` + `CommandComplete`
+- **Extended query**: `Parse` → `Bind` → `Describe` → `Execute` → `Sync`
+- **Transactions**: `BEGIN`/`COMMIT`/`ROLLBACK` map to `SqlTransaction`
+- **Error handling**: `ErrorResponse` with SQLSTATE codes
+- **Type OIDs**: PostgreSQL type OIDs for standard types (int4=23, int8=20, text=25, float8=701,
+  bool=16, date=1082, timestamp=1114, numeric=1700, bytea=17)
+
+DECIMAL/NUMERIC values are transmitted in PostgreSQL text format.
+DATE/TIMESTAMP are transmitted as PostgreSQL epoch-relative integers in binary format.
+
+### 11. `PgTypeMapper`
+
+File: `mdb-sql-server/src/main/java/ssg/mdb/sql/server/PgTypeMapper.java`
+
+Maps MDB `ColumnType` + `sqlTypeName` → PostgreSQL type OID for `RowDescription` messages.
+Maps PostgreSQL bind parameter OIDs → `Object` values for `Bind` messages.
+
+---
+
+## Module: `mdb-sql-integration`
+
+End-to-end tests covering the full stack. All tests use `JavaMdbServerThread` (in-process)
+plus `MdbSqlDatabase` directly (no network) for unit speed, plus a subset using
+`MdbSqlServer` over localhost for wire protocol verification.
+
+### Test categories
+
+| Category | What is verified |
+|---|---|
+| DDL round-trip | `CREATE TABLE` → MDB namespace/table/column/descriptor created; `DROP TABLE` cleans up |
+| DML basic | `INSERT`, `UPDATE`, `DELETE` persisted across `MdbSqlDatabase` restart |
+| SELECT + WHERE | Full scan, predicate pushdown, index lookup |
+| Joins | INNER, LEFT, RIGHT on two MDB-backed tables |
+| Aggregates | GROUP BY + COUNT/SUM/AVG over MDB column data |
+| Transactions | Commit visibility, rollback isolation, savepoint |
+| Oracle dialect | NVL, ROWNUM, CONNECT BY over MDB data |
+| MSSQL dialect | SELECT TOP, ISNULL over MDB data |
+| MySQL dialect | REPLACE INTO, ON DUPLICATE KEY UPDATE |
+| PostgreSQL dialect | RETURNING, ::cast, ILIKE, SERIAL |
+| OLAP: window fn | ROW_NUMBER, RANK, LAG/LEAD, SUM OVER PARTITION |
+| OLAP: CTE | Non-recursive and recursive WITH clause |
+| OLAP: ROLLUP/CUBE | GROUP BY ROLLUP over multi-level MDB data |
+| OLAP: MERGE | MERGE INTO MDB-backed target using source table |
+| Streaming: ingest | `StreamIngester.ingest()` → queryable via SELECT |
+| Streaming: window | Tumbling/hopping/session window aggregation |
+| Mixed engines | OLTP write + OLAP read on same MDB instance concurrently |
+| PG wire: psql | `CREATE TABLE`, `INSERT`, `SELECT` via PostgreSQL wire protocol |
+| PG wire: JDBC | Connect via `org.postgresql.Driver`, execute parameterized queries |
+
+---
+
+## Concurrent Engine Usage
+
+Same `DatabaseImpl` can be shared across engine instances. Each engine operates on
+a separate namespace by convention, but cross-namespace joins are possible via the SQL layer.
+
+```
+DatabaseImpl mdb = ...;
+
+MdbEngineSet engines = DialectEngineFactory.mixed(
+    mdb,
+    "oltp",       // OLTP namespace: standard CRUD (Oracle dialect)
+    "analytics",  // OLAP namespace: reporting queries, window functions
+    "events",     // Streaming namespace: event tables
+    DialectType.ORACLE
+);
+
+// Concurrent access — each engine gets its own MdbTableBackend + PEX-SQL executors
+// MDB handles snapshot isolation across all three
+engines.oltp().execute("INSERT INTO orders VALUES (...)");
+engines.olap().execute("SELECT customer_id, SUM(amount) OVER (PARTITION BY region) FROM orders");
+engines.streaming().execute("CREATE STREAM click_events (ts TIMESTAMP, user_id BIGINT, url TEXT)");
+```
+
+---
+
+## Implementation Order
+
+1. `mdb-sql-bridge`: `MdbSchemaAdapter` + `MdbTableBackend` (scan/insert only)
+2. `mdb-sql-bridge`: `MdbDdlBridge` + `DialectEngineFactory.oltp()`
+3. Integration tests: DDL + basic DML + SELECT
+4. `mdb-sql-bridge`: `MdbPredicateTranslator` + update/delete in `MdbTableBackend`
+5. `mdb-sql-bridge`: `SqlTransaction` wrapping MDB TX
+6. `mdb-sql-bridge`: `DialectEngineFactory.olap()` + OLAP integration tests
+7. `mdb-sql-bridge`: `DialectEngineFactory.streaming()` + streaming integration tests
+8. `mdb-sql-bridge`: `DialectEngineFactory.mixed()` + concurrent engine tests
+9. `mdb-sql-server`: `PgWireSession` simple query protocol + psql tests
+10. `mdb-sql-server`: extended query protocol + JDBC tests

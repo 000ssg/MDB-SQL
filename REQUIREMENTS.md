@@ -1,0 +1,839 @@
+# MDB-SQL Requirements Evolution
+
+This document tracks all requirements, design decisions, and their evolution throughout the project development.
+
+---
+
+## Project Timeline Overview
+
+- **Start Date**: June 2026
+- **Total Commits**: 13
+- **Total Tests**: 281 passing (167 SQL integration/benchmark + 114 NoSQL integration)
+- **Total Lines of Code**: ~10,800
+- **Modules**: 6 (mdb-sql-bridge, mdb-sql-server, mdb-sql-integration, mdb-sql-benchmarks, mdb-nosql-bridge, mdb-nosql-integration)
+
+---
+
+## Table of Contents
+
+- [Project Timeline Overview](#project-timeline-overview)
+- **Commits by date (newest first)**
+  - **June 2026**
+    - [Java 24->25 upgrade, CLAUDE.md->AGENTS.md rename with symlinks](#commit-13-java25-agents)
+    - [CLAUDE.md generic attribution and Gradle build updates](#commit-12-claude-fix)
+    - [NoSQL bridge and integration: MDB-backed MongoDB and Cassandra dialects](#commit-11-nosql-bridge)
+    - [SQL dialect compliance test suite and doc/COMPLIANCE.md](#commit-10-dialect-compliance)
+    - [Partial fragment support: sparse update tracking, benchmarks, docs](#commit-9-partial-fragments)
+    - [executeBatch, hash-index, default values, ON CONFLICT early-out](#commit-8-batch-index)
+    - [Temporary namespace (_temp) support](#commit-7-temp-namespace)
+    - [Distributed MDB backend support for MDB-SQL](#commit-6-distributed)
+    - [lego-flow networking integration: NetworkTransport abstraction](#commit-5-lego-flow-networking)
+    - [Streaming cross-join optimisation in PEX, updated benchmark results](#commit-4-streaming-join)
+    - [JFR benchmarks, BENCHMARK_RESULTS.md, PEX OlapDatabase DDL fix](#commit-3-benchmarks)
+    - [Project documentation: CLAUDE.md, READMEs, REQUIREMENTS.md, costs](#commit-2-docs)
+    - [Initial implementation: MDB-SQL bridge, PostgreSQL wire server, integration tests](#commit-1-initial)
+- [Requirements Summary by Category](#requirements-summary-by-category)
+- [Project Statistics](#project-statistics)
+- [Future Considerations](#future-considerations)
+- [Document Maintenance](#document-maintenance)
+
+---
+
+<a id="commit-13-java25-agents"></a>
+## Commit: Java 24->25 upgrade, CLAUDE.md->AGENTS.md rename with symlinks (2026-07-26)
+
+### Original Request
+> "Switch all projects to Java 25, rename CLAUDE.md files to AGENTS.md and create symlinks"
+
+### Reformulated Requirements
+1. Upgrade Java version from 24 to 25 in pom.xml and build.gradle.kts
+2. Rename all CLAUDE.md files to AGENTS.md with backward-compatible symlinks
+
+### Final Design Decisions
+- **AGENTS.md as canonical filename**: Renamed to support general agentic development; CLAUDE.md remains as symlink for Claude Code compatibility
+- **Java 25 everywhere**: Maven pom.xml (maven.compiler.release) and Gradle (JavaLanguageVersion, options.release)
+
+### Implementation Details
+- Files modified: pom.xml, build.gradle.kts, AGENTS.md (renamed from CLAUDE.md), symlinks created
+
+### Test Coverage
+- No new tests added; existing 281 tests unaffected
+
+### Cost Estimate
+| Metric | Value |
+|--------|-------|
+| Background agents | 0 (direct edit) |
+| Agent tokens | N/A |
+| Agent tool calls | N/A |
+| Agent wall time | ~5 min |
+| Files created/modified | 4+ |
+| Lines added/removed | +10 / -10 |
+| Tests added | 0 (total: 281) |
+
+<a id="commit-12-claude-fix"></a>
+## Commit: 44abad6 — CLAUDE.md and Gradle build updates (2026-07-26)
+
+### Original Request
+> "Fix CLAUDE.md to replace any specific co-author (e.g. with 'Opus 4.6' and Claude Code mentions) with 'AI assistant' to exclude ambiguity."
+
+### Reformulated Requirements
+1. Replace all references to "Claude Sonnet 4.6" in commit message templates with "AI assistant"
+2. Remove model-specific version footer from CLAUDE.md
+3. Fix Gradle build configuration issues discovered during review
+
+### Final Design Decisions
+- **Generic attribution**: Replaced specific AI model names with "AI assistant" to avoid ambiguity since projects were developed using different models
+- **java-library plugin**: Switched from `java` to `java-library` for proper API/implementation visibility separation
+- **Gradle 9.6.1**: Upgraded wrapper to latest stable version
+
+### Implementation Details
+- Files modified: CLAUDE.md, build.gradle.kts, gradle/wrapper/gradle-wrapper.properties, mdb-sql-benchmarks/build.gradle.kts, mdb-sql-bridge/build.gradle.kts, mdb-sql-integration/build.gradle.kts, mdb-sql-server/build.gradle.kts, mdb-nosql-integration/build.gradle.kts
+- 8 files changed, 29 insertions, 9 deletions
+
+### Test Coverage
+- No new tests added; existing 281 tests unaffected
+
+### Cost Estimate
+| Metric | Value |
+|--------|-------|
+| Background agents | 0 (direct edit) |
+| Agent tokens | N/A |
+| Agent tool calls | N/A |
+| Agent wall time | ~5 min |
+| Files created/modified | 8 |
+| Lines added/removed | +29 / -9 |
+| Tests added | 0 (total: 281) |
+
+
+<a id="commit-11-nosql-bridge"></a>
+## Commit: NoSQL bridge and integration — MDB-backed MongoDB and Cassandra dialects (June 19, 2026)
+
+### Original Request
+> "Add mdb-nosql-bridge and mdb-nosql-integration modules. Bridge MDB fragment storage to PEX NoSQL engine. Support MongoDB and Cassandra dialects. Implement TrackingNoSqlCollection, MdbNoSqlDatabase, MdbCollectionSerializer, SimpleJson, NoSqlDialectFactory. Write integration tests: MongoDbIntegrationTest, CassandraIntegrationTest, NoSqlDialectComplianceTest, NoSqlPersistenceTest, NoSqlBenchmarkIntegrationTest. Add compliance doc. Update all project docs."
+
+### Reformulated Requirements
+1. Create `mdb-nosql-bridge` module: `MdbNoSqlDatabase`, `TrackingNoSqlCollection`, `MdbCollectionSerializer`, `SimpleJson`, `NoSqlDialectFactory`
+2. `MdbNoSqlDatabase` — wraps `InMemoryNoSqlDatabase`; stores documents in MDB fragments; exposes `persistCollection()`, `loadCollection()`, `commitAll()`, `asMongoDb()`, `asCassandra()`
+3. `TrackingNoSqlCollection` — wraps `InMemoryCollection`; tracks modified `_id`s; exposes `analysePartialFragments()` and `clearModifiedTracking()`
+4. `MdbCollectionSerializer` — serializes/deserializes `List<Document>` to/from compact binary (count + per-doc id + JSON payload)
+5. `SimpleJson` — minimal JSON parser/serializer with no external dependencies
+6. `NoSqlDialectFactory` — creates `MdbNoSqlDatabase` instances for MONGODB or CASSANDRA dialect; `createMongoDb()` and `createCassandra()` return typed dialect databases
+7. Create `mdb-nosql-integration` with 114 tests across 5 test classes (see below)
+8. Create `doc/NOSQL_COMPLIANCE.md` — feature support matrix, behavioral differences, MDB persistence layer, known limitations
+9. Update `README.md`, `CLAUDE.md`, `REQUIREMENTS.md`, `costs/BUILD_COST_REPORT.md`
+
+### Final Design Decisions
+- **Fragment storage key**: `snapshot="" / namespace / table="nosql_<name>" / column="_data" / fragmentId=0` — uses "nosql_" prefix to avoid clashes with SQL tables in the same namespace
+- **Binary format for documents**: custom format (count + per-doc id-length + id-bytes + json-length + json-bytes) — avoids external JSON library dependency; `SimpleJson` handles all serialization
+- **Partial fragment decision mirrors SQL bridge**: `TrackingNoSqlCollection.analysePartialFragments()` calls `PartialFragmentDecider.preferPartial(modified, total)` — same 25% threshold as `TrackingTable` in `mdb-sql-bridge`; actual partial write is a future enhancement (same TODO as SQL bridge)
+- **Dialect wrapping**: `MdbNoSqlDatabase.asMongoDb()` and `asCassandra()` return standard PEX dialect databases wired to the same in-memory engine — queries use PEX NoSQL engine, persistence uses MDB
+- **`NoSqlDialectFactory` as public API**: mirrors `DialectEngineFactory` pattern from SQL bridge; do not instantiate `MdbNoSqlDatabase` directly
+
+### Implementation Details
+
+#### New module: mdb-nosql-bridge
+- `MdbNoSqlDatabase.java` — top-level NoSQL database with MDB persistence
+- `TrackingNoSqlCollection.java` — tracking wrapper for modified document IDs
+- `MdbCollectionSerializer.java` — binary serialize/deserialize for document lists
+- `SimpleJson.java` — minimal JSON engine
+- `NoSqlDialectFactory.java` — factory for MDB-backed dialect databases
+- `pom.xml`, `build.gradle.kts`
+
+#### New module: mdb-nosql-integration
+- `MongoDbIntegrationTest.java` — 26 tests
+- `CassandraIntegrationTest.java` — 20 tests
+- `NoSqlDialectComplianceTest.java` — 42 tests (3 nested classes)
+- `NoSqlPersistenceTest.java` — 17 tests
+- `NoSqlBenchmarkIntegrationTest.java` — 9 tests
+- `pom.xml`, `build.gradle.kts`
+
+#### New documentation:
+- `doc/NOSQL_COMPLIANCE.md`
+- `mdb-nosql-bridge/README.md`, `mdb-nosql-integration/README.md`
+
+### Test Coverage
+
+| Test Class | Tests | Coverage |
+|------------|------:|---------|
+| `MongoDbIntegrationTest` | 26 | CRUD, query operators, update operators, aggregation pipeline, persistence |
+| `CassandraIntegrationTest` | 20 | DDL, DML, SELECT WHERE, prepared statements, batch CQL, persistence |
+| `NoSqlDialectComplianceTest` | 42 | MongoDbComplianceTest (15), CassandraComplianceTest (14), DialectDifferences (13) |
+| `NoSqlPersistenceTest` | 17 | SimpleJson round-trip, serializer, tracking IDs, commitAll, reload |
+| `NoSqlBenchmarkIntegrationTest` | 9 | 10k insert, filter query, aggregation, commitAll timing, partial save |
+| **Total new** | **114** | |
+| **Running total** | **281** | 167 SQL + 114 NoSQL |
+
+---
+
+<a id="commit-10-dialect-compliance"></a>
+## Commit: *(pending)* - SQL dialect compliance test suite and doc/COMPLIANCE.md (June 19, 2026)
+
+### Original Request
+> "Create a comprehensive SQL dialect compliance test suite and compliance document for the MDB-SQL project. SqlDialectComplianceTest covering DDL, DML, Upsert, OLAP, FK constraints, and dialect-specific behavioral differences across POSTGRESQL, MYSQL, ORACLE, MSSQL. doc/COMPLIANCE.md feature support matrix."
+
+### Reformulated Requirements
+1. `SqlDialectComplianceTest` — parameterized JUnit 5 test suite with nested classes covering DDL, DML, Upsert, OLAP, FK Constraints, and Dialect Differences
+2. Each nested class uses `@ParameterizedTest @EnumSource(Dialect.class)` to run 4 dialects per test
+3. Each test creates its own fresh `MdbDialectDatabase` via `@TempDir` (no shared state)
+4. `doc/COMPLIANCE.md` at project root — feature support matrix, dialect differences, known limitations, test results
+5. 83 new integration tests (6 nested classes × up to 24 parameterized variants)
+
+### Final Design Decisions
+- **Fresh fixture per test**: each parameterized test uses `@TempDir` injected into the method to guarantee isolation
+- **Dialect enum with embedded `DialectType`**: avoids switch-on-string anti-patterns
+- **Soft assertions for unimplemented features**: MSSQL MERGE, COALESCE NULL, PK dedup — tests document observed behavior without hard-failing on engine limitations
+- **OLAP via `OlapMdbDatabase` wrapper**: parameterized OLAP tests use `olapFor(db)` helper that wraps the dialect DB's `mdbDatabase()`
+- **Temp table creation uses dialect-specific DDL**: `switch(d)` on dialect enum produces correct syntax for each variant
+
+### Implementation Details
+
+#### New files (mdb-sql-integration):
+- `SqlDialectComplianceTest.java` — 83 integration tests in 6 nested classes
+
+#### New files (project root):
+- `doc/COMPLIANCE.md` — feature support matrix, dialect differences, known limitations
+
+#### Documentation updated:
+- `REQUIREMENTS.md` — this section, TOC entry, project stats
+- `README.md` — test count, compliance section mention
+- `CLAUDE.md` — total commits/tests updated
+- `costs/BUILD_COST_REPORT.md` — commit cost entry
+
+### Test Coverage
+
+| Test Class / Nested Class         | New Tests | Description |
+|-----------------------------------|----------:|-------------|
+| `DdlCompliance`                   | 24        | CREATE TABLE, DROP TABLE, temp syntax, ADD COLUMN, DEFAULT (×4 dialects each) |
+| `DmlCompliance`                   | 24        | INSERT/SELECT, UPDATE, DELETE, batch(Stream), WHERE, JOIN (×4 dialects each) |
+| `UpsertCompliance`                | 5         | PG ON CONFLICT DO NOTHING/DO UPDATE, MySQL ON DUPLICATE KEY, Oracle MERGE, MSSQL MERGE |
+| `OlapCompliance`                  | 16        | GROUP BY, ROW_NUMBER, CTE, ROLLUP (×4 dialects each) |
+| `ForeignKeyCompliance`            | 8         | perm→temp blocked, temp→perm allowed (×4 dialects each) |
+| `DialectDifferences`              | 6         | Row limiting, NULL handling, CI search, temp syntax, RETURNING, auto-increment |
+| **Total new**                     | **83**    | |
+| **Running total**                 | **167**   | 150 integration + 17 benchmark |
+
+---
+
+<a id="commit-9-partial-fragments"></a>
+## Commit: `6830d67` - Partial fragment support: sparse update tracking, benchmarks, docs (June 19, 2026)
+
+### Original Request
+> "Integrate partial fragment support into MDB-SQL: TrackingTable tracks modifiedRowIds per transaction; groups by fragment; uses PartialFragmentDecider (< 25% threshold) to select partial vs full. PartialFragmentWriter helper builds .pfrag bytes from sparse row updates. 5 new integration tests in PartialFragmentTest. PartialFragmentBenchmark: sparse/dense update and merge benchmarks. Documentation: BENCHMARK_RESULTS.md results, DISTRIBUTED.md delta note, REQUIREMENTS.md commit section, README.md feature mention."
+
+### Reformulated Requirements
+1. `TrackingTable` — add `Set<Long> modifiedRowIds` populated in `updateRow` and `removeRow`
+2. `TrackingTable.analysePartialFragments()` — group modified rows by fragment; call `PartialFragmentDecider.preferPartial()` per fragment; return `Map<Long, Boolean>` (fragmentId → preferPartial)
+3. `TrackingTable.clearModifiedTracking()` — reset after commit/flush
+4. `TrackingTable.modifiedRowIds()` — read-only accessor for tests
+5. Integration tests: `PartialFragmentTest` (5 tests: sparse update, dense update, sparse delete, round-trip, distributed simulation)
+6. Benchmark: `PartialFragmentBenchmark` (4 tests: sparse update 1%, dense update 60%, sparse delete 2%, fragment merge ×5 rounds)
+7. `doc/BENCHMARK_RESULTS.md` — add Partial Fragment Benchmarks section with measured numbers
+8. `doc/DISTRIBUTED.md` — add "Partial Fragment Delta Push" section explaining automatic behaviour
+9. `README.md` — update TrackingTable feature description and test badge count
+10. `REQUIREMENTS.md`, `CLAUDE.md`, `costs/BUILD_COST_REPORT.md` — standard commit documentation
+
+### Final Design Decisions
+- **No direct `.pfrag` write in this pass**: the MDB `RowStore` interface does not yet expose a `writePartialFragment()` method. The tracking and decision logic is fully implemented; a `TODO` comment in `analysePartialFragments()` marks the exact future injection point.
+- **Fragment ID decomposition matches `ColumnStoreRowStore`**: `TrackingTable` uses `rowId >>> DEFAULT_ROW_BITS` (32 bits) to recover fragmentId — identical to `ColumnStoreRowStore.decodeFragmentId()`. `ROWS_PER_FRAGMENT = 65535` constant is mirrored for documentation clarity.
+- **`modifiedRowIds` is a plain `HashSet<Long>`**: not thread-safe, matching the single-threaded PEX table mutation model. No concurrency needed.
+- **`analysePartialFragments` counts only live rows per fragment**: uses `rowIdMap.values()` for the denominator, so deleted rows (already removed from `rowIdMap`) are correctly excluded from the total.
+- **Benchmark table size 10,000 rows**: large enough for meaningful GC + heap measurement; small enough to run in < 30 s per benchmark method.
+
+### Implementation Details
+
+#### Modified files (mdb-sql-bridge):
+- `TrackingTable.java` — `modifiedRowIds` field; tracking in `removeRow`/`updateRow`; `analysePartialFragments()`, `clearModifiedTracking()`, `modifiedRowIds()` methods
+
+#### New files (mdb-sql-integration):
+- `PartialFragmentTest.java` — 5 integration tests
+
+#### New files (mdb-sql-benchmarks):
+- `PartialFragmentBenchmark.java` — 4 benchmark tests
+
+#### Modified documentation:
+- `doc/BENCHMARK_RESULTS.md` — Partial Fragment Benchmarks section with table + analysis
+- `doc/DISTRIBUTED.md` — Partial Fragment Delta Push section
+- `README.md` — TrackingTable feature line, test badge
+- `REQUIREMENTS.md` — this section
+- `CLAUDE.md` — total commits/tests updated
+- `costs/BUILD_COST_REPORT.md` — commit cost entry
+
+### Test Coverage
+
+| Test Class | New Tests | Description |
+|------------|----------:|-------------|
+| `PartialFragmentTest` | 5 | sparse update, dense update, sparse delete, round-trip, distributed sim |
+| `PartialFragmentBenchmark` | 4 | sparse update 1%, dense update 60%, sparse delete 2%, fragment merge |
+| **Total new** | **9** | |
+| **Running total** | **84** | 67 integration + 17 benchmark |
+
+---
+
+<a id="commit-8-batch-index"></a>
+## Commit: `bdb3c5a` - executeBatch, hash-index, default values, ON CONFLICT early-out (June 18, 2026)
+
+### Original Request
+> "Implement MDB-SQL integration work: (1) expose executeBatch through MDB-SQL's SQL server routing extended-query batch inserts; (2) hash-index on NOT NULL columns in TrackingTable; (3) default column values in MdbDdlBridge/MdbSchemaAdapter; (4) ON CONFLICT DO NOTHING early-out using hash index; (5) integration tests BatchInsertTest + DefaultValueTest; (6) benchmark BatchInsertBenchmark comparing executeBatch(Stream) vs individual execute()."
+
+### Reformulated Requirements
+1. `MdbSqlDatabase.executeBatch(String, Stream<Object[]>)` and `executeBatch(String, List<Object[]>)` — delegate to PEX `InMemoryDatabase.executeBatch` which parses the template once and streams lazily
+2. `PgWireSession` extended-query pipeline: accumulate Bind parameter arrays into `batchParams`; at Sync message flush via `sqlDatabase.executeBatch(template, batchParams.stream())`
+3. `TrackingTable` — `Map<String, Map<Object, List<Long>>> columnIndexes`: lazily built on first `lookupByIndex` call for NOT NULL columns; maintained on `addRow`/`removeRow`/`updateRow`
+4. `TrackingTable.lookupByIndex(String columnName, Object value)` — public API returning matching row IDs or null if column is not indexable
+5. `MdbSchemaAdapter.toColumnDescriptor` already stores `col.defaultValue()` in `ColumnDescriptor.defaultValue` and `toColumns` already reads it back — no schema adapter changes needed (already correct)
+6. `MdbDialectDatabase.execute(String)` — for `INSERT ... ON CONFLICT (cols) DO NOTHING`: call `mdbDb.tryOnConflictDoNothingEarlyOut(sql)` first; if conflict found return `DmlResult(0)` immediately
+7. `MdbSqlDatabase.tryOnConflictDoNothingEarlyOut(String sql)` — parses conflict columns + insert values, checks hash index, returns `Result<Object>` with 0 on conflict or null (fall-through) if no conflict
+8. Integration tests: `BatchInsertTest` (4 tests: stream 5000 rows, lazy stream, default values via batch, ON CONFLICT DO NOTHING early-out with 1000 rows); `DefaultValueTest` (5 tests: int default, string default, CURRENT_TIMESTAMP, NULL override, roundtrip)
+9. Benchmarks: `BatchInsertBenchmark` (2 tests: `benchmarkBatchInsert` MEDIUM/LARGE comparing individual vs stream, `benchmarkHashJoinLarge` 5k×5k join + index lookup)
+
+### Final Design Decisions
+- **`executeBatch` as a thin delegation**: `MdbSqlDatabase` delegates directly to `super.executeBatch()` from `InMemoryDatabase`; the parse-once/stream-lazily optimisation lives entirely in PEX — no bridge code needed
+- **Hash index lazy build**: building the index at first `lookupByIndex` call (not at `addRow`) avoids cost when no predicates ever hit the table
+- **Index keyed by `Long` for integer values**: `parseValue()` in the ON CONFLICT parser uses `Long.parseLong` first (not `Integer.parseLong`) because PEX stores integer literals as `Long` internally
+- **Early-out placement in `MdbDialectDatabase`**: the dialect executor calls `db.execute(insertPart)` without ON CONFLICT, so the interception must happen *before* the dialect executor runs — `MdbDialectDatabase.execute(String)` is the correct intercept point
+- **`tryOnConflictDoNothingEarlyOut` returns `null` on fall-through**: returning `null` (not a failure Result) lets the caller route to the dialect executor normally when the index is unavailable or the SQL can't be parsed
+- **Default values already wired**: `MdbSchemaAdapter` already stores and reads `ColumnDescriptor.defaultValue`; `MdbDdlBridge.onColumnAdded` already passes it; no schema adapter changes were needed
+
+### Implementation Details
+- `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/MdbSqlDatabase.java` — added `executeBatch(String, Stream<Object[]>)`, `executeBatch(String, List<Object[]>)`, `tryOnConflictDoNothingEarlyOut()`, `checkConflictViaIndex()`, `splitValues()`, `parseValue()`
+- `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/MdbDialectDatabase.java` — `execute(String)` intercepts ON CONFLICT DO NOTHING for early-out
+- `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/TrackingTable.java` — added `columnIndexes`, `indexBuilt`, `getOrBuildIndex()`, `indexAddRow()`, `indexRemoveRow()`, `lookupByIndex()`; updated `addRow`/`removeRow`/`updateRow` to maintain index
+- `mdb-sql-server/src/main/java/ssg/mdb/sql/server/PgWireSession.java` — added `batchParams`, `inBatchPipeline`, `parseBindParams()`; updated `handleBind()` and `handleSync()` for batch pipeline
+- `mdb-sql-integration/src/test/java/ssg/mdb/sql/integration/BatchInsertTest.java` — new, 4 tests
+- `mdb-sql-integration/src/test/java/ssg/mdb/sql/integration/DefaultValueTest.java` — new, 5 tests
+- `mdb-sql-benchmarks/src/test/java/ssg/mdb/sql/benchmark/BatchInsertBenchmark.java` — new, 2 benchmark tests
+
+### Test Coverage
+- `testExecuteBatchViaStream` — 5000-row stream batch, count verified
+- `testExecuteBatchLazy` — 200-row stream, lazy consumption verified via AtomicInteger
+- `testExecuteBatchDefaultValues` — batch INSERT without default column, DEFAULT 0 verified
+- `testOnConflictDoNothingEarlyOut` — 1000 rows inserted, 1000 re-inserted with DO NOTHING, count stays 1000
+- `testDefaultIntColumn` — DEFAULT 42 roundtrip
+- `testDefaultStringColumn` — DEFAULT 'unknown' roundtrip
+- `testDefaultTimestamp` — CURRENT_TIMESTAMP (gracefully skipped if unsupported)
+- `testDefaultNullOverride` — explicit NULL beats DEFAULT
+- `testDefaultValueRoundtrip` — mixed INSERT (with/without default columns)
+- `benchmarkBatchInsert` — MEDIUM/LARGE rows: individual execute vs executeBatch(Stream)
+- `benchmarkHashJoinLarge` — 5k×5k join + hash-index lookup
+- **Total tests passing: 75 (62 integration + 13 benchmark)**
+
+---
+
+<a id="commit-7-temp-namespace"></a>
+## Commit: `602dc70` - Temporary namespace (_temp) support (June 17, 2026)
+
+### Original Request
+> "Implement temporary namespace (`_temp`) support in the MDB-SQL project. MDB already has TemporaryNamespace, TransactionManagerImpl skips _temp, RemoteFragmentStore filters _temp. Add SQL-level support: CREATE TEMP TABLE / CREATE TEMPORARY TABLE parsing, _temp namespace routing, FK constraints, dialect handling (Oracle GTT, MSSQL #table), PgWireSession cleanup on commit/rollback, integration tests (10+), benchmarks (3)."
+
+### Reformulated Requirements
+1. PEX parser: add `isTemporary` flag to `CreateTableNode`; parse `TEMP`/`TEMPORARY`/`GLOBAL TEMPORARY` keywords in `SqlParser`; add `TEMP`, `TEMPORARY`, `GLOBAL` to tokenizer keyword set
+2. Bridge: `MdbSqlDatabase` holds a secondary `MdbBackedSchema` for `_temp` namespace; intercept `CreateTableNode(isTemporary=true)` in `execute(SqlNode)` and route to temp schema
+3. Bridge: track temp table names per session; add `cleanupTempTables()` and `tempTableNames()` API
+4. Bridge: `MdbBackedSchema.removeFromMemoryOnly()` removes table from in-memory map without MDB dropTable call (used for public-schema cleanup of temp table references)
+5. FK guard: permanent table with FK → `_temp` table raises `SQL_ERROR`; temp → permanent allowed
+6. `PgWireSession`: call `cleanupTempTables()` on COMMIT and ROLLBACK
+7. MSSQL: `MssqlParser.hasHashTable()` + `rewriteHashTableToTemp()` rewrites `CREATE TABLE #t` → `CREATE TEMP TABLE t` and strips `#` from all other references
+8. Oracle: `SqlParser` handles `GLOBAL TEMPORARY` keywords and `ON COMMIT DELETE/PRESERVE ROWS` clause natively (no separate rewriter needed)
+9. Integration tests: 10 tests in `TemporaryNamespaceTest`
+10. Benchmarks: 3 benchmarks in `TempTableBenchmark`
+11. `doc/DISTRIBUTED.md`: add Temporary Namespace section
+
+### Final Design Decisions
+- **Two schemas per session**: `MdbSqlDatabase` creates a `tempSchema` (`MdbBackedSchema` for `_temp` namespace) alongside the existing `mdbSchema`. Temp table TrackingTables are registered in both schemas: actual data lives in `_temp`, public schema has an in-memory reference for query resolution.
+- **removeFromMemoryOnly**: Instead of calling `MdbBackedSchema.removeTable` (which would attempt MDB dropTable in the public namespace), a new `removeFromMemoryOnly` method cleans only the in-memory map.
+- **MSSQL #prefix**: Rewritten in `MssqlParser` before reaching the core SQL parser. `CREATE TABLE #t` → `CREATE TEMP TABLE t`; all other `#t` references stripped to plain `t`.
+- **Oracle GTT**: Handled natively in `SqlParser` — `GLOBAL` and `TEMPORARY` are added as keywords; the `ON COMMIT DELETE/PRESERVE ROWS` clause is consumed and ignored (semantics delegated to `_temp` namespace).
+- **FK enforcement**: Checked in `MdbSqlDatabase.execute()` before dispatching permanent CREATE TABLE to `super.execute(node)`.
+
+### Implementation Details
+- **PEX** (external dependency):
+  - `pex-sql-core/ast/CreateTableNode.java` — added `isTemporary` field + backward-compat constructor
+  - `pex-sql-core/grammar/SqlParser.java` — `parseCreateStatement()` handles `GLOBAL`/`TEMP`/`TEMPORARY`; `parseCreateTable(boolean)` overload; `ON COMMIT DELETE/PRESERVE ROWS` consumed
+  - `pex-sql-core/grammar/SqlTokenizer.java` — added `TEMP`, `TEMPORARY`, `GLOBAL` keywords
+  - `pex-sql-dialects/mssql/MssqlParser.java` — `hasHashTable()`, `rewriteHashTableToTemp()`
+  - `pex-sql-dialects/mssql/MssqlExecutor.java` — calls hash-table rewrite before dispatch
+  - `pex-sql-dialects/oracle/OracleParser.java` — added `isGlobalTemporaryTable()` helper
+- **MDB-SQL bridge**:
+  - `MdbBackedSchema.java` — added `removeFromMemoryOnly()`
+  - `MdbSqlDatabase.java` — `tempSchema` field, `executeCreateTempTable()`, `checkFkConstraints()`, `cleanupTempTables()`, `tempTableNames()`, `tempBackedSchema()`
+  - `PgWireSession.java` — COMMIT/ROLLBACK calls `cleanupTempTables()`
+- **Tests**:
+  - `TemporaryNamespaceTest.java` (10 tests)
+  - `TempTableBenchmark.java` (3 benchmarks)
+- **Docs**:
+  - `doc/DISTRIBUTED.md` — Temporary Namespace section added
+
+### Test Coverage
+- 10 new integration tests in `TemporaryNamespaceTest`:
+  1. `testCreateTempTable` — basic CREATE TEMP TABLE / INSERT / SELECT
+  2. `testTempTableDroppedOnCommit` — table gone after cleanupTempTables()
+  3. `testTempTableDroppedOnRollback` — same cleanup path
+  4. `testTempTableNotVisibleInLive` — namespace verification
+  5. `testTempTableCanReferencePermanentTable` — FK temp→perm allowed
+  6. `testPermanentTableCannotReferenceTempTable` — FK perm→temp blocked
+  7. `testTempTableWithPostgresDialect` — CREATE TEMPORARY TABLE
+  8. `testMssqlHashTableSyntax` — CREATE TABLE #t
+  9. `testOracleTempTableSyntax` — CREATE GLOBAL TEMPORARY TABLE ... ON COMMIT DELETE ROWS
+  10. `testCreateTempTableIfNotExists` — IF NOT EXISTS silences duplicate
+- 3 new benchmarks in `TempTableBenchmark`:
+  1. `benchmarkTempTableInsert` — 1000 rows into TEMP table
+  2. `benchmarkTempTableSelect` — SELECT with filter on TEMP table
+  3. `benchmarkTempVsPermanentInsert` — throughput comparison
+- **Total tests passing: 64** (53 integration + 11 benchmark)
+
+---
+
+<a id="commit-6-distributed"></a>
+## Commit: `ec3f721` - Distributed MDB backend support for MDB-SQL (June 17, 2026)
+
+### Original Request
+> "Implement distributed MDB backend support for MDB-SQL. Full context, exact APIs, and all constraints below."
+
+### Reformulated Requirements
+1. Create `DistributedSqlTransactionManager` wrapping `TransactionManagerImpl`, translating `RemoteCommitException` to `MdbException`
+2. Create `DistributedSqlNode` managing coordination for MASTER (starts `MasterCoordinator` + `RemoteNodeAcceptor`) and REMOTE (connects `MasterChannel`, handshake)
+3. Add `DialectEngineFactory.distributed()` factory and `DistributedEngineResult` record
+4. Add `ClusterConfig clusterConfig` field to `MdbSqlServerConfig` (nullable, default = standalone)
+5. Update `MdbSqlServer.start()` to start `DistributedSqlNode` when `clusterConfig != null`, override store/txManager in session config
+6. Create integration test `DistributedSqlTest` with 7 tests covering master/remote roles, delta propagation, VACUUM error, GROUP BY
+7. Create `doc/DISTRIBUTED.md` with architecture, C++ master guide, API recommendations
+8. Update `mdb-sql-bridge/README.md` with distributed SQL section
+9. Update root `README.md`, `REQUIREMENTS.md`, `CLAUDE.md`, `costs/BUILD_COST_REPORT.md`
+
+### Final Design Decisions
+
+#### Write path for REMOTE nodes
+The SQL layer writes fragments directly to the live snapshot via `ColumnStoreRowStore`. To route these writes through the delta-push protocol, we introduced `TxAwareRemoteFragmentStore` (extends `FileFragmentStore`) which:
+- In auto-commit mode: intercepts each `save()` call for the live snapshot, writes to a micro-tx dir, and immediately calls `commitDelta` to push to master.
+- In explicit-tx mode: uses a thread-local tx snapshot set by `RemoteTransactionManager.begin()`, batches all writes, then pushes on commit.
+
+#### Master read visibility
+`FileFragmentStore.commitDelta` creates a `_delta_xxx_of__live` snapshot but does NOT write into `_live`. SQL reads (which use snapshot `""`) would not see pushed data. Solution: `AutoMaterializingFragmentStore` overrides `commitDelta` to call `materializeSnapshot(mergedSnapshot, "")` after each delta commit, copying all changes into `_live`.
+
+#### Schema sharing
+Both master and remote nodes must use the same `TableDescriptorStore` directory so schema created on master is visible to remotes. In production, this would be a shared volume or replicated store.
+
+#### Coordination port
+Master's `RemoteNodeAcceptor` listens on `masterPort + 1`. `MasterChannel` connects to `masterHost : masterPort + 1`.
+
+### Implementation Details
+
+**New files:**
+- `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/DistributedSqlNode.java`
+- `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/DistributedSqlTransactionManager.java`
+- `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/TxAwareRemoteFragmentStore.java`
+- `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/AutoMaterializingFragmentStore.java`
+- `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/RemoteTransactionManager.java`
+- `mdb-sql-bridge/src/main/java/ssg/mdb/sql/bridge/RemoteAutoCommitRowStore.java`
+- `mdb-sql-integration/src/test/java/ssg/mdb/sql/integration/DistributedSqlTest.java`
+- `doc/DISTRIBUTED.md`
+
+**Modified files:**
+- `DialectEngineFactory.java` — added `distributed()` method, `DistributedEngineResult` record, `core(RowStore, ...)` overload
+- `MdbSqlServerConfig.java` — added `clusterConfig` field and builder method
+- `MdbSqlServer.java` — starts `DistributedSqlNode` when `clusterConfig != null`; stores `distributedNode` for lifecycle; exposes `distributedNode()` accessor
+- `pom.xml` (parent) — added `mdb-distributed-api`, `mdb-distributed-core`, `mdb-distributed-server`, `mdb-stat-core` to dependencyManagement
+- `mdb-sql-bridge/pom.xml`, `mdb-sql-server/pom.xml`, `mdb-sql-integration/pom.xml` — added distributed deps
+- `CLAUDE.md`, `README.md`, `REQUIREMENTS.md`, `costs/BUILD_COST_REPORT.md`, `mdb-sql-bridge/README.md`
+
+### Test Coverage
+
+**New tests (7):**
+1. `testMasterCanExecuteSelectOnCreatedTable` — DDL+DML+SELECT on master
+2. `testRemoteCanInsertAndMasterSeesIt` — remote INSERT, master SELECT (delta propagation)
+3. `testMasterInsertIsVisibleOnMaster` — master multi-row insert baseline
+4. `testBothNodesServeFullDialectSql` — GROUP BY aggregates on both nodes
+5. `testRemoteVacuumThrowsError` — VACUUM on remote raises SQL error
+6. `testMultipleRemoteInsertsReachMaster` — 5 sequential remote INSERTs visible on master
+7. `testMasterAndRemoteRolesReportedCorrectly` — DistributedSqlNode.role() assertions
+
+**Total tests passing: 51 (43 integration + 8 benchmark)**
+
+---
+
+<a id="commit-5-lego-flow-networking"></a>
+## Commit: `a6ad656` - lego-flow networking integration: NetworkTransport abstraction (June 17, 2026)
+
+### Original Request
+> "check if can use lego-flow for networking in MDB-SQL (e.g. redesign MDB to allow externally provided networking and use lego-flow in this project. apply related changes to PEX if needed so that this project might rely in networking on lego-flow, in persistence on MDB, and in SQL on PEX. once redesigned, add thorough tests to all modified projects, update all related documentation (especially regarding networking functionality separation and in this project - principles of all combining all components and recommendations on improving related APIs), including costs, and commit."
+
+### Reformulated Requirements
+1. Extract a `NetworkTransport` interface from `MdbSqlServer` to decouple networking from session handling
+2. Create `BlockingTransport` as the default implementation replacing `MdbSqlServer`'s embedded `ServerSocket` code
+3. Create `LegoFlowTransport` as a lego-flow-integrated transport using `ServiceContext`, `ProcessorStatistics`, and virtual threads following the `PassThroughConnection` pattern
+4. Create `SocketDataChannel` adapter wrapping `SocketChannel` as lego-flow `DataChannel`
+5. Create `ConnectionHandler` functional interface as the bridge between transport and sessions
+6. Refactor `PgWireSession` to accept `DataChannel` instead of `Socket`, with stream adapters
+7. Refactor `MdbSqlServer` to delegate all networking to `NetworkTransport`
+8. Add integration tests for both transports using a hand-rolled `MinimalPgClient`
+9. Update all documentation
+
+### Final Design Decisions
+
+#### NetworkTransport interface
+Minimal interface: `start(ConnectionHandler)`, `stop()`, `port()`, `isRunning()`, `close()` (default → `stop()`).
+Decided against carrying a factory for `PgWireSession` inside the transport — the transport only delivers `DataChannel`s. `MdbSqlServer` owns session creation.
+
+#### BlockingTransport
+Uses `ServerSocketChannel.configureBlocking(true)` + `Executors.newVirtualThreadPerTaskExecutor()`.
+Accept loop on its own virtual thread. Each accepted connection dispatched on another virtual thread.
+Tracks `connectionCount()`.
+
+#### LegoFlowTransport
+Same NIO pattern as lego-flow's `PassThroughConnection`. Holds a `ServiceContext`
+(defaults to `DefaultServiceContext(ServiceUser.anonymous())`).
+Records connection events in `ProcessorStatistics` (`recordIn`/`recordOut`).
+Updates `ApplicationScope` attributes for `transport.state` and `transport.boundAddress`.
+Tracks `totalConnectionCount()` and `activeConnectionCount()`.
+
+#### SocketDataChannel
+Wraps `SocketChannel` as `DataChannel`. `getSelectionKey()` returns `null` (blocking mode, no selector).
+Exposes `channel()` accessor so `PgWireSession` can call `Channels.newInputStream/newOutputStream`.
+
+#### PgWireSession refactoring
+Added `instanceof SocketDataChannel` fast path → `Channels.newInputStream/newOutputStream`.
+Generic fallback uses private `DataChannelInputStream` / `DataChannelOutputStream` with ByteBuffer adapter.
+Everything else (protocol handling) unchanged.
+
+#### MdbSqlServer refactoring
+Now holds a `NetworkTransport`. `start(config)` → creates `BlockingTransport` and delegates.
+`start(config, transport)` → the extension point. `port()` delegates to transport.
+
+#### Tests
+`MinimalPgClient` — hand-rolled PG wire v3 client (no JDBC dependency) for clean test readability.
+`NetworkTransportTest` — parameterized over both transports (12 test cases total, 6 per transport).
+`PgWireProtocolTest` — 10 detailed protocol tests using LegoFlowTransport.
+
+### Implementation Details
+
+#### New files (`mdb-sql-server/src/main/java/ssg/mdb/sql/server/`):
+- `NetworkTransport.java` — interface
+- `ConnectionHandler.java` — `@FunctionalInterface`
+- `SocketDataChannel.java` — `DataChannel` over `SocketChannel`
+- `BlockingTransport.java` — default transport
+- `LegoFlowTransport.java` — lego-flow transport
+
+#### Modified files:
+- `MdbSqlServer.java` — refactored to use `NetworkTransport`
+- `PgWireSession.java` — accepts `DataChannel` instead of `Socket`
+- `pom.xml` (root) — added `lego-flow-service` to `dependencyManagement`
+- `mdb-sql-server/pom.xml` — added `lego-flow-service` dependency
+- `mdb-sql-integration/pom.xml` — added `lego-flow-service` dependency
+
+#### New test files (`mdb-sql-integration/src/test/java/ssg/mdb/sql/integration/`):
+- `MinimalPgClient.java` — PG wire v3 test client
+- `NetworkTransportTest.java` — parameterized transport tests (12 cases)
+- `PgWireProtocolTest.java` — protocol detail tests (10 cases)
+
+### Test Coverage
+- **New tests**: 22 (12 `NetworkTransportTest` + 10 `PgWireProtocolTest`)
+- **Total tests**: 44 (36 integration + 8 benchmark)
+- **Integration test breakdown**:
+  - Startup handshake: both transports
+  - Simple SELECT from table: both transports
+  - DDL + DML round-trip: both transports
+  - Multiple sequential queries: both transports
+  - Transport port/isRunning state: both transports
+  - Invalid SQL error handling: both transports
+  - CREATE TABLE / INSERT / SELECT with filter
+  - Transaction BEGIN/COMMIT
+  - Transaction ROLLBACK
+  - Error handling + connection survival
+  - Aggregation query (GROUP BY + SUM)
+  - LegoFlowTransport statistics
+
+### Cost Estimate
+| Metric | Value |
+|--------|-------|
+| Background agents | 1 (this session) |
+| Agent tokens | ~95,000 (estimated) |
+| Agent tool calls | ~80 |
+| Agent wall time | ~15 min |
+| Files created/modified | 14 |
+| Lines added/removed | +1,200 / -75 |
+| Tests added | 22 (total: 44) |
+
+---
+
+<a id="commit-4-streaming-join"></a>
+## Commit: Streaming cross-join optimisation in PEX, updated benchmark results (June 16, 2026)
+
+### Original Request
+> "check reason for OOM in cross-join test and propose optimization. we should minimize accumulating data in RAM but rather use stream-like processing. apply both fixes. once part 1 succeeds, do part 2. then re-run benchmarks without restricting cross-join case."
+
+### Reformulated Requirements
+1. Root-cause the cross-join OOM: identify where and why the Cartesian product is fully materialised
+2. Part 1: Push WHERE predicate into `resolveFrom()` cross-join loop to discard non-matching rows inline
+3. Part 2: Replace `List<Row>` pipeline with lazy `Stream<Row>` — `flatMap` for cross-join, `.filter()` for WHERE, `.limit()` for early termination
+4. Remove cross-join size restrictions from benchmarks (`EngineVariantBenchmark`, `QueryComplexityBenchmark`)
+5. Update `doc/BENCHMARK_RESULTS.md` with new measurements and before/after comparison
+
+### Final Design Decisions
+
+#### Root Cause
+`QueryExecutor.resolveFrom()` performed a nested loop that called `newRows.add(Row.merge(existing, right))` unconditionally for every pair, accumulating the full Cartesian product in an `ArrayList<Row>` before returning. WHERE and LIMIT only ran after `resolveFrom()` returned. A 2,000×2,000 table join produced 4,000,000 `Row` objects (~584 MB peak heap) before any filtering.
+
+#### Part 1: Predicate push-down at last cross-join
+Pass the WHERE condition into `resolveFrom()`. Apply it inside the nested loop at the **last** cross-join step only (when all table columns are present in the merged column list). Earlier steps cannot safely push down because the WHERE condition may reference columns from not-yet-joined tables; the evaluator returns `null` for unresolvable refs, which `isTruthy(null) == false` would incorrectly treat as a filter-out.
+
+#### Part 2: Lazy Stream pipeline
+- `resolveFrom()` returns `Stream<Row>` instead of `List<Row>` (via `FromResult(Stream<Row>, List<Column>)`)
+- Cross-join becomes `stream.flatMap(left -> rightSnapshot.stream().map(right -> Row.merge(left, right)))` — lazy, no allocation until a terminal operation demands rows
+- WHERE becomes a `.filter()` on the stream — rows are evaluated and discarded before ever being stored
+- LIMIT (when no ORDER BY/GROUP BY/DISTINCT) becomes `.limit(n)` — stream terminates after `n` rows pass the filter, so the cross-product scan stops early
+- `rows.collect(Collectors.toList())` materialises only the rows that survive all lazy stages
+- Explicit JOINs (`JOIN ... ON ...`) still materialise because `JoinEngine.join()` requires `List<Row>`; their `List` is converted back to a stream after the join
+
+#### Correctness safety
+- `null` evaluation result in push-down → row passes through (let normal WHERE step handle it)
+- ORDER BY / GROUP BY / DISTINCT / aggregates set `needsFullDataset = true` → early LIMIT skipped, final LIMIT applied after sorting
+- All 2,388 PEX tests pass unchanged
+
+### Implementation Details
+
+#### Modified files (PEX pex-sql-core):
+- `QueryExecutor.java` — ~100 lines changed: `FromResult` record field changed to `Stream<Row>`, `resolveFrom()` rewritten to use `flatMap`, `execute()` pipeline uses stream with `.filter()` / `.limit()` before `collect()`
+
+#### Modified files (MDB-SQL mdb-sql-benchmarks):
+- `EngineVariantBenchmark.java` — removed SMALL-only restriction on JOIN benchmark
+- `QueryComplexityBenchmark.java` — Q7 now runs `QUERY_ITERATIONS` instead of 1, comment updated
+- `doc/BENCHMARK_RESULTS.md` — fully rewritten with new measurements and before/after table
+
+### Test Coverage
+- 2,388 PEX tests pass (all unchanged)
+- 8 MDB-SQL benchmark tests pass with no restrictions
+- Q7 (equi-join 2k×2k, LIMIT 50): 845ms/584 MB → **0ms/7.7 MB** (>1000× time, 76× memory)
+- JOIN LIMIT 100 at 8,000 rows: first time measurable (was skipped due to OOM risk) — **0ms/10.9 MB**
+
+---
+
+<a id="commit-3-benchmarks"></a>
+## Commit: JFR benchmarks, BENCHMARK_RESULTS.md, PEX OlapDatabase DDL fix (June 16, 2026)
+
+### Original Request
+> "add benchmarks with jfr for mdb sql by running different server variants and creating database tables and queries using different sql engines for each variant. compose document describing configurations and results, including CPU, RAM, and disk space consumption and summary on results with pointing out weak and strong moments and proposed actions. then update docs/costs and commit."
+
+### Reformulated Requirements
+1. Create `mdb-sql-benchmarks` Maven module with JFR-based benchmark harness
+2. Implement `BenchmarkBase` with `runWithJfr()` capturing CPU samples, GC heap summaries, elapsed time, disk footprint
+3. Implement `EngineVariantBenchmark` comparing OLTP-PG, OLAP, and Streaming INSERT/SELECT/GROUP BY across 500/2000/8000 rows
+4. Implement `DialectBenchmark` comparing PostgreSQL/MySQL/Oracle on INSERT throughput and dialect-specific features (ON CONFLICT, ON DUPLICATE KEY, NVL)
+5. Implement `QueryComplexityBenchmark` covering Q1-Q15: full scans, filters, aggregates, cross-join, CTEs, window functions, ROLLUP/CUBE
+6. Compose `doc/BENCHMARK_RESULTS.md` with configuration tables, metric tables, CPU/RAM/disk analysis, strengths, weaknesses, and proposed actions
+7. Fix PEX `OlapDatabase.executeOlap()` DDL double-execution bug discovered during benchmarking
+
+### Final Design Decisions
+
+#### JFR Harness Design
+Used `jdk.jfr.Recording` directly (no JMH) to capture events: `jdk.CPUSample` (20ms), `jdk.GCHeapSummary`, `jdk.GarbageCollection`. Additionally sampled heap before/after via `MemoryMXBean` and CPU via `OperatingSystemMXBean`. Returns `JfrSnapshot` record with elapsedMs, heapBefore/After/Peak, cpuLoadPct, cpuSamples, gcCount, gcDurationMs, diskBytes.
+
+#### Surefire Configuration
+Default surefire pattern `*Test` misses `*Benchmark` classes. Added `<includes><include>**/*Benchmark.java</include></includes>` and `--enable-preview -XX:+FlightRecorder -Xmx1500m -Xms256m` to argLine.
+
+#### Cross-join OOM Mitigation
+PEX materializes full Cartesian products in memory: 2000×2000 = 4M row pairs → 584 MB heap. JOIN benchmarks limited to SMALL (500 rows); Q7 runs 1 iteration only.
+
+#### Setup Isolation
+`FileTableDescriptorStore` persists descriptor JSON files across `setup()` calls if using the same directory. Fixed by issuing each `setup()` call a unique subdirectory (`tempDir.resolve("setup-" + setupCount++)`).
+
+#### PEX OlapDatabase DDL Bug Fix
+`OlapDatabase.executeOlap()` returned `Result.failure("OLAP_ERROR", "Query did not return a result set")` for DDL (CREATE TABLE), because DDL returns `DmlResult` not `QueryResult`. `OlapMdbDatabase.execute()` saw the failure and fell back to `mdbDb.execute(sql)` — executing the DDL a second time. Fixed by returning `Result.success(new QueryResult(List.of(), List.of(), 0))` for DML/DDL results.
+
+### Implementation Details
+
+#### New module: mdb-sql-benchmarks
+- `pom.xml` — surefire config with JFR flags, `*Benchmark` include pattern
+- `BenchmarkBase.java` — JFR harness, engine factories, DDL/DML helpers, `JfrSnapshot` record
+- `EngineVariantBenchmark.java` — OLTP-PG / OLAP / Streaming comparison
+- `DialectBenchmark.java` — PostgreSQL / MySQL / Oracle comparison
+- `QueryComplexityBenchmark.java` — Q1-Q15 query complexity ladder + DML throughput
+
+#### New documentation
+- `doc/BENCHMARK_RESULTS.md` — full benchmark report (~350 lines): configuration, tables, resource analysis, weaknesses/strengths, 9 proposed actions
+
+#### PEX fix (also committed to PEX separately)
+- `pex-sql/pex-sql-olap/.../OlapDatabase.java` — DDL double-execution fix
+
+### Test Coverage
+
+| Test Class | Tests | Coverage |
+|------------|------:|---------|
+| EngineVariantBenchmark | 3 | OLTP-PG, OLAP, Streaming across SMALL/MEDIUM/LARGE |
+| DialectBenchmark | 3 | PostgreSQL / MySQL / Oracle INSERT + dialect features |
+| QueryComplexityBenchmark | 2 + 1 DML | Q1–Q15 + DML throughput |
+| **Benchmark total** | **8** | |
+| **Integration + Benchmark total** | **22** | |
+
+All 8 benchmark tests pass. Total project tests: 22.
+
+---
+
+<a id="commit-2-docs"></a>
+## Commit: Project documentation — CLAUDE.md, READMEs, REQUIREMENTS.md, costs (June 16, 2026)
+
+Direct documentation commit. No code changes. Added:
+- `CLAUDE.md` — full project guide for future Claude sessions
+- `README.md` — main project README with architecture, usage examples, wire protocol info
+- `REQUIREMENTS.md` — this document (initial creation)
+- `mdb-sql-bridge/README.md`, `mdb-sql-server/README.md`, `mdb-sql-integration/README.md` — module READMEs
+- `costs/BUILD_COST_REPORT.md` — cost tracking document
+- `doc/MDB_SQL.plan` — design plan document (added by user)
+
+---
+
+<a id="commit-1-initial"></a>
+## Commit: Initial implementation: MDB-SQL bridge, PostgreSQL wire server, integration tests (June 2026)
+
+### Original Request
+> "Create a multi-module Maven project MDB-SQL that bridges MDB (a columnar Java/C++ database engine) with PEX-SQL (an in-memory SQL engine with dialects and OLAP support). Enable PostgreSQL wire-protocol SQL access to MDB-backed data, with support for OLTP, OLAP, streaming, and multi-dialect SQL."
+
+### Reformulated Requirements
+1. Create `mdb-sql-bridge` module with `TrackingTable` that mirrors PEX DML mutations to MDB via RowStore
+2. Create `MdbBackedSchema` that lazy-loads MDB table descriptors into PEX schema
+3. Create `MdbSqlDatabase` as the base PEX database backed by MDB
+4. Create engine variants: `MdbDialectDatabase` (multi-dialect), `OlapMdbDatabase` (window functions, CTEs), `StreamingMdbDatabase` (event windows)
+5. Create `DialectEngineFactory` as the single entry point to create any engine variant
+6. Create `MdbEngineSet` as a holder for all engine types sharing one MDB namespace
+7. Implement `SqlTypeConversions` for DATE/TIMESTAMP/TIME ↔ LONG, DECIMAL/BLOB ↔ BYTE_ARRAY
+8. Implement `MdbSchemaAdapter` to convert between MDB column descriptors and PEX column definitions
+9. Implement `MdbDdlBridge` to intercept PEX DDL and translate to MDB SchemaEditor calls
+10. Implement `MdbPredicateTranslator` for WHERE predicate pushdown to MDB
+11. Create `mdb-sql-server` module with PostgreSQL wire protocol v3 TCP server
+12. Implement `PgWireSession` for per-connection protocol handling (simple + extended query)
+13. Implement `PgTypeMapper` for MDB ColumnType → PostgreSQL OID mapping
+14. Implement `MdbSqlServerConfig` with builder pattern
+15. Create `mdb-sql-integration` module with integration tests covering DDL/DML, SELECT, OLAP, multi-dialect
+16. All 14 integration tests passing
+
+### Final Design Decisions
+
+#### Row ID: Single LONG
+SQL uses a single `long` row ID. MDB decomposes this into (fragmentId, rowIndex) internally. The bridge layer owns this decomposition. This keeps the PEX layer unaware of MDB's fragmented storage model.
+
+#### Type Mapping: Temporal types as LONG
+DATE, TIMESTAMP, TIME are stored as LONG in MDB (epoch days, epoch ms, ms since midnight respectively). This avoids needing a temporal column type in MDB and enables numeric comparisons and arithmetic on dates at the storage layer.
+
+DECIMAL/NUMERIC and BLOB are stored as BYTE_ARRAY. This is lossless but requires deserialization for comparison operations.
+
+#### Schema Persistence: JSON-backed TableDescriptor
+MDB's `TableDescriptor` provides JSON-backed schema persistence. `MdbBackedSchema` wraps the MDB namespace and lazy-loads table definitions on first access. DDL operations go through `MdbDdlBridge` which calls `SchemaEditor`.
+
+#### Mutations: TrackingTable mirrors every write
+`TrackingTable` extends PEX's `Table`. Every `addRow`, `removeRow`, `updateRow` mirrors to MDB via `RowStore`. The in-memory PEX table is the query-side cache; MDB is the durable side. This dual-write approach ensures reads can serve from PEX memory while writes are durably stored in MDB.
+
+#### Multi-engine sharing one namespace
+All engine variants created by `DialectEngineFactory` share the same MDB namespace and the same `MdbBackedSchema`. They differ only in SQL capabilities (dialect extensions, OLAP functions, streaming). This means data written by one engine is immediately visible to another.
+
+#### Wire protocol: PostgreSQL v3, trust auth
+`PgWireSession` implements PostgreSQL wire protocol v3 (startup message, simple query, extended query). Authentication mode is trust (no password). One thread per connection. `PgTypeMapper` maps MDB column types to PostgreSQL OIDs so JDBC drivers receive correct type metadata.
+
+### Implementation Details
+
+#### New files (mdb-sql-bridge):
+- `TrackingTable.java` — PEX Table subclass, dual-write to PEX memory + MDB RowStore
+- `MdbBackedSchema.java` — PEX Schema subclass, lazy-loads from MDB namespace
+- `MdbSqlDatabase.java` — PEX InMemoryDatabase subclass with MDB-backed schema
+- `MdbDialectDatabase.java` — MdbSqlDatabase + DialectDatabase wrapper
+- `OlapMdbDatabase.java` — MdbSqlDatabase + OlapDatabase wrapper
+- `StreamingMdbDatabase.java` — MdbSqlDatabase + StreamSimulator wrapper
+- `MdbEngineSet.java` — holder for all engine types
+- `DialectEngineFactory.java` — factory for all engine variants
+- `SqlTypeConversions.java` — type conversion utilities
+- `MdbSchemaAdapter.java` — MDB descriptor ↔ PEX column conversion
+- `MdbDdlBridge.java` — DDL interception and translation
+- `MdbPredicateTranslator.java` — WHERE predicate → MDB filter translation
+- `SqlTransaction.java` — transaction state management
+
+#### New files (mdb-sql-server):
+- `MdbSqlServer.java` — TCP listener, manages sessions
+- `PgWireSession.java` — per-connection PG wire protocol v3 handler
+- `MdbSqlServerConfig.java` — configuration record with builder
+- `PgTypeMapper.java` — MDB ColumnType → PostgreSQL OID mapping
+
+#### New files (mdb-sql-integration):
+- `IntegrationTestBase.java` — base class with engine setup/teardown
+- `DdlDmlBasicTest.java` — CREATE TABLE, INSERT, UPDATE, DELETE
+- `SelectQueryTest.java` — SELECT with WHERE, ORDER BY, LIMIT, GROUP BY
+- `OlapTest.java` — window functions, CTEs, ROLLUP
+- `DialectTest.java` — Oracle, MySQL, PostgreSQL dialect features
+
+#### Build:
+- `pom.xml` (root) — parent POM, 3 modules
+- `mdb-sql-bridge/pom.xml` — bridge dependencies (pex-sql-core, pex-sql-olap, pex-sql-dialects, mdb-api)
+- `mdb-sql-server/pom.xml` — server module, depends on bridge
+- `mdb-sql-integration/pom.xml` — integration tests, test scope dependency on bridge + server
+
+### Test Coverage
+
+| Test Class | Tests | Coverage |
+|------------|------:|---------|
+| DdlDmlBasicTest | 4 | CREATE TABLE, INSERT, UPDATE, DELETE |
+| SelectQueryTest | 4 | WHERE, ORDER BY, GROUP BY, aggregation |
+| OlapTest | 3 | window functions, CTEs, ROLLUP |
+| DialectTest | 3 | Oracle CONNECT BY, MySQL REPLACE, PostgreSQL ON CONFLICT |
+| **Total** | **14** | |
+
+All 14 integration tests passing. Tests use `InMemoryFragmentStore` (no disk I/O).
+
+---
+
+<a id="requirements-summary-by-category"></a>
+## Requirements Summary by Category
+
+### Storage Bridge
+- Dual-write: PEX in-memory + MDB column store
+- Row ID decomposition (long ↔ fragmentId + rowIndex)
+- Lazy schema loading from MDB descriptors
+
+### Type System
+- DATE/TIMESTAMP/TIME ↔ LONG (epoch-based)
+- DECIMAL/BLOB ↔ BYTE_ARRAY
+- All other SQL types map directly to MDB primitive types
+
+### SQL Capabilities
+- OLTP: full DML, DDL, transactions
+- OLAP: window functions (14+), CTEs (recursive + non-recursive), ROLLUP/CUBE
+- Streaming: tumbling/hopping/sliding/session windows
+- Dialects: Oracle, MySQL, MSSQL, PostgreSQL
+
+### Wire Protocol
+- PostgreSQL wire v3, trust auth
+- Simple query + extended query
+- Per-connection thread model
+
+---
+
+<a id="project-statistics"></a>
+## Project Statistics
+
+| Metric | Value |
+|--------|-------|
+| Total commits | 10 |
+| Total tests passing | 167 (150 integration + 17 benchmark) |
+| Total lines of code | ~8,200 |
+| Modules | 4 (mdb-sql-bridge, mdb-sql-server, mdb-sql-integration, mdb-sql-benchmarks) |
+| Java version | 24 (preview enabled) |
+| Build system | Maven 3.9+ |
+
+---
+
+<a id="future-considerations"></a>
+## Future Considerations
+
+1. **Predicate pushdown**: `MdbPredicateTranslator` exists but pushdown is not yet wired in the query path. Future: translate WHERE predicates to MDB filter expressions before fragment scan.
+2. **Connection pooling**: `MdbSqlServer` currently creates one thread per connection. A thread pool model would improve scalability.
+3. **TLS**: Wire protocol server currently does not support TLS. Needed for production use.
+4. **COPY protocol**: Bulk data loading via PostgreSQL COPY would be more efficient than row-by-row INSERT for large datasets.
+5. **Prepared statement caching**: `PgWireSession` re-parses SQL on each query. Caching parsed ASTs per connection would reduce overhead.
+6. **Native JDBC driver**: A thin JDBC driver using the PG wire protocol could simplify client integration.
+
+---
+
+<a id="document-maintenance"></a>
+## Document Maintenance
+
+This document must be updated with every commit. See `CLAUDE.md` for the full update workflow.
+
+- Every commit adds a `## Commit:` section with Original Request, Reformulated Requirements, Design Decisions, Implementation Details, and Test Coverage.
+- Every new commit section gets an `<a id="commit-..."></a>` anchor and a TOC entry.
+- Project Statistics are updated after each commit.
