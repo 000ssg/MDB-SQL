@@ -10,6 +10,7 @@ version = "0.1.0-SNAPSHOT"
 
 // Centralize version constants from gradle.properties (using non-deprecated API for Gradle 9.x)
 val junitVersion = property("junitVersion") as String
+val junitPlatformVersion = property("junitPlatformVersion") as String
 val assertjVersion = property("assertjVersion") as String
 
 repositories {
@@ -40,6 +41,7 @@ subprojects {
         // ── Disable parallel test execution within each module.
         //    Integration tests use shared server instances not safe for parallel execution.
         maxParallelForks = 1
+        dependsOn(tasks.named("jar"))
     }
 
     repositories {
@@ -50,6 +52,6 @@ subprojects {
     dependencies {
         "testImplementation"("org.junit.jupiter:junit-jupiter:$junitVersion")
         "testImplementation"("org.assertj:assertj-core:$assertjVersion")
-        "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+        "testRuntimeOnly"("org.junit.platform:junit-platform-launcher:$junitPlatformVersion")
     }
 }
