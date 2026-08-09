@@ -4,7 +4,7 @@ This document describes the development practices, patterns, and conventions use
 
 ## Project Overview
 
-**MDB-SQL** is a multi-module Java project (`groupId=ssg`, version `1.0.0-SNAPSHOT`) that bridges MDB (a columnar Java/C++ database engine) with PEX-SQL (an in-memory SQL engine with dialects and OLAP support). It enables PostgreSQL wire-protocol SQL access to MDB-backed data, with support for OLTP, OLAP, streaming, and multi-dialect SQL. Both **Maven** and **Gradle** build systems are supported.
+**MDB-SQL** is a multi-module Java project (`groupId=ssg`, version `0.1.0-SNAPSHOT`) that bridges MDB (a columnar Java/C++ database engine) with PEX-SQL (an in-memory SQL engine with dialects and OLAP support). It enables PostgreSQL wire-protocol SQL access to MDB-backed data, with support for OLTP, OLAP, streaming, and multi-dialect SQL. Both **Maven** and **Gradle** build systems are supported.
 
 ## Module Layout
 
@@ -319,3 +319,72 @@ Every new `##` section must:
 
 **Last Updated**: 2026-06-17
 **For AI assistant versions**
+
+---
+
+# Testing Guidelines for CI Reliability
+
+## Anti-Patterns to Avoid
+
+### 1. Fixed Thread.sleep() Without Latch Verification ❌
+**Never use:** `Thread.sleep(N)` as the primary mechanism to wait for async operations on CI runners.
+
+**Always use:** CountDownLatch with generous timeouts + latch verification AFTER the operation.
+
+### 2. Insufficient Polling Timeouts ❌
+**Never use:** Fixed timeouts < 5 seconds for operations involving network I/O or executor scheduling on CI runners.
+
+**Always use:** Minimum 5 seconds for simple operations, 10 seconds for server-side processing. Poll every 50ms.
+
+### 3. Warmup Requests for Subscription Readiness ❌
+**Never use:** Extra "warmup" requests before real test operations.
+
+**Always use:** Dedicated subscription callback or health check endpoint that signals actual readiness.
+
+## Pre-Approved Build Commands
+
+**Maven:**
+```bash
+mvn clean install
+```
+
+**Gradle (full test suite):**
+```bash
+./gradlew test
+```
+
+### Structural Rules
+
+1. **Never write directly to MDB** — all mutations must go through `TrackingTable` and `RowStore`.
+2. **Type mapping is centralized** — `SqlTypeConversions` is the single source of truth for SQL↔MDB type translation.
+3. **Root POM groupId is ssg** — all child module dependency declarations must use this groupId.
+4. **External dependency versions** — lego-flow version is now `0.1.0-SNAPSHOT` (changed from `1.0.0-SNAPSHOT` in lego-flow productize branch).
+
+### Verification Checklist (Before Any PR)
+
+- [ ] `mvn compile -DskipTests` succeeds
+- [ ] `./gradlew test` succeeds
+- [ ] lego-flow dependency version matches `0.1.0-SNAPSHOT`
+
+### Final Verification Protocol (MUST run before reporting "verified")
+
+**Before any PR, run BOTH build systems:**
+
+1. **Maven:** `mvn clean test`
+2. **Gradle:** `./gradlew clean test --rerun-tasks`
+
+**NEVER report "verified" without explicitly running BOTH Maven and Gradle clean test commands.**
+
+---
+
+## Documentation & Graphics Guidelines
+
+### Mermaid Graphics (REQUIRED)
+Always use Mermaid diagrams instead of ASCII graphics. Use Mermaid `graph TD` or `graph LR` for architecture diagrams. Use Mermaid sequence diagrams for protocol flows.
+
+### Documentation Update Checklist
+Before committing changes that affect code structure:
+1. Update README.md: module descriptions, build instructions
+2. Update REQUIREMENTS.md: commit sections if code changes
+3. Update module docs — if the module's public API changed
+4. Update AGENTS.md: add any new structural rules or build system changes

@@ -173,12 +173,12 @@ var rs = session.execute("SELECT * FROM items WHERE id = 1");
 <dependency>
     <groupId>ssg</groupId>
     <artifactId>pex-nosql-core</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>0.1.0-SNAPSHOT</version>
 </dependency>
 <dependency>
     <groupId>ssg</groupId>
     <artifactId>pex-nosql-dialects</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>0.1.0-SNAPSHOT</version>
 </dependency>
 <dependency>
     <groupId>ssg</groupId>

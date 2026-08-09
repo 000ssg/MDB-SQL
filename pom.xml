@@ -6,7 +6,7 @@
 
     <groupId>ssg</groupId>
     <artifactId>mdb-sql-project</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <modules>
@@ -21,8 +21,10 @@
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <mdb.version>1.0.0-SNAPSHOT</mdb.version>
-        <pex.version>1.0.0-SNAPSHOT</pex.version>
+        <mdb.version>0.1.0-SNAPSHOT</mdb.version>
+        <pex.version>0.1.0-SNAPSHOT</pex.version>
+        <lego-flow.version>0.1.0-SNAPSHOT</lego-flow.version>
+        <jacoco.version>0.8.14</jacoco.version>
     </properties>
 
     <dependencyManagement>
@@ -56,7 +58,7 @@
             <dependency>
                 <groupId>ssg</groupId>
                 <artifactId>mdb-sql-server</artifactId>
-                <version>${mdb.version}</version>
+                <version>${project.version}</version>
             </dependency>
             <dependency>
                 <groupId>ssg</groupId>
@@ -108,7 +110,7 @@
             <dependency>
                 <groupId>ssg</groupId>
                 <artifactId>lego-flow-service</artifactId>
-                <version>1.0.0-SNAPSHOT</version>
+                <version>${lego-flow.version}</version>
             </dependency>
             <!-- PEX-NoSQL artifacts -->
             <dependency>
@@ -167,5 +169,43 @@
                 </configuration>
             </plugin>
         </plugins>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.jacoco</groupId>
+                    <artifactId>jacoco-maven-plugin</artifactId>
+                    <version>${jacoco.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
     </build>
+
+    <profiles>
+        <profile>
+            <id>jacoco-coverage</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>prepare-agent</id>
+                                <goals>
+                                    <goal>prepare-agent</goal>
+                                </goals>
+                            </execution>
+                            <execution>
+                                <id>report-aggregate</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>report-aggregate</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

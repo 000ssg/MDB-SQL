@@ -1,9 +1,21 @@
+import org.gradle.api.tasks.testing.Test
+import org.gradle.jvm.tasks.Jar
+
 plugins {
     `java-library`
 }
 
 group = "ssg"
-version = "1.0.0-SNAPSHOT"
+version = "0.1.0-SNAPSHOT"
+
+// Centralize version constants from gradle.properties (using non-deprecated API for Gradle 9.x)
+val junitVersion = property("junitVersion") as String
+val assertjVersion = property("assertjVersion") as String
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+}
 
 subprojects {
     apply(plugin = "java-library")
@@ -13,7 +25,7 @@ subprojects {
 
     java {
         toolchain {
-            languageVersion = JavaLanguageVersion.of(25)
+            languageVersion.set(JavaLanguageVersion.of(25))
         }
     }
 
@@ -22,9 +34,12 @@ subprojects {
         options.release.set(25)
     }
 
+    // ── Test configuration ─────────────────────────────────────────────
     tasks.withType<Test> {
         useJUnitPlatform()
-        maxParallelForks = 4
+        // ── Disable parallel test execution within each module.
+        //    Integration tests use shared server instances not safe for parallel execution.
+        maxParallelForks = 1
     }
 
     repositories {
@@ -33,8 +48,8 @@ subprojects {
     }
 
     dependencies {
-        "testImplementation"("org.junit.jupiter:junit-jupiter:${property("junitVersion")}")
-        "testImplementation"("org.assertj:assertj-core:${property("assertjVersion")}")
+        "testImplementation"("org.junit.jupiter:junit-jupiter:$junitVersion")
+        "testImplementation"("org.assertj:assertj-core:$assertjVersion")
         "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
     }
 }
