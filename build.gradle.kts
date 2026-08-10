@@ -23,7 +23,7 @@ repositories {
     // GitHub Packages for sibling project dependencies
     maven {
         name = "MDB-Packages"
-        url = uri("https://m.pkg.github.com/000ssg/MDB")
+        url = uri("https://maven.pkg.github.com/000ssg/MDB")
         credentials {
             username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
             password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
@@ -31,7 +31,7 @@ repositories {
     }
     maven {
         name = "PEX-Packages"
-        url = uri("https://m.pkg.github.com/000ssg/PEX")
+        url = uri("https://maven.pkg.github.com/000ssg/PEX")
         credentials {
             username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
             password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
@@ -39,7 +39,7 @@ repositories {
     }
     maven {
         name = "lego-flow-Packages"
-        url = uri("https://m.pkg.github.com/000ssg/lego-flow")
+        url = uri("https://maven.pkg.github.com/000ssg/lego-flow")
         credentials {
             username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
             password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
@@ -81,7 +81,7 @@ subprojects {
         // GitHub Packages for sibling project dependencies
         maven {
             name = "MDB-Packages"
-            url = uri("https://m.pkg.github.com/000ssg/MDB")
+            url = uri("https://maven.pkg.github.com/000ssg/MDB")
             credentials {
                 username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
                 password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
@@ -89,7 +89,7 @@ subprojects {
         }
         maven {
             name = "PEX-Packages"
-            url = uri("https://m.pkg.github.com/000ssg/PEX")
+            url = uri("https://maven.pkg.github.com/000ssg/PEX")
             credentials {
                 username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
                 password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
@@ -97,7 +97,7 @@ subprojects {
         }
         maven {
             name = "lego-flow-Packages"
-            url = uri("https://m.pkg.github.com/000ssg/lego-flow")
+            url = uri("https://maven.pkg.github.com/000ssg/lego-flow")
             credentials {
                 username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
                 password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
@@ -160,7 +160,7 @@ subprojects.forEach { subproject ->
         repositories {
             maven {
                 name = "GitHubPackages"
-                url = uri("https://m.pkg.github.com/000ssg/MDB-SQL")
+                url = uri("https://maven.pkg.github.com/000ssg/MDB-SQL")
                 credentials {
                     username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
                     password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
