@@ -5,16 +5,17 @@
 #   • Gradle handles everything: compile + unit tests + JaCoCo coverage reports
 #   • Maven coverage gate for aggregated JaCoCo reports
 #   • Benchmarks are excluded from CI (JMH, not unit tests)
-#   • Sibling projects (MDB, PEX, lego-flow) are installed to local Maven repo
+#   • Sibling projects (MDB, PEX, lego-flow) are published to local Maven repo via Gradle
 #
 # Conditional execution:
 #   Set `skip-coverage` label on PR to skip coverage gate
+#   Set `run-windows` label on PR to enable slow Windows build (disabled by default)
 
 name: CI
 
 on:
   push:
-    branches: [master, productize]
+    branches: [master, productize, 2-windows]
   pull_request:
     branches: [master, productize]
 
@@ -48,21 +49,21 @@ jobs:
         run: |
           git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/MDB.git ../MDB
           cd ../MDB
-          mvn -B install -DskipTests --no-transfer-progress
+          ./gradlew publishToMavenLocal -x test --no-daemon
           cd -
 
       - name: Install PEX dependencies
         run: |
           git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/PEX.git ../PEX
           cd ../PEX
-          mvn -B install -DskipTests --no-transfer-progress
+          ./gradlew publishToMavenLocal -x test --no-daemon
           cd -
 
       - name: Install lego-flow dependencies
         run: |
           git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/lego-flow.git ../lego-flow
           cd ../lego-flow
-          mvn -B install -DskipTests --no-transfer-progress
+          ./gradlew publishToMavenLocal -x test --no-daemon
           cd -
 
       - name: Cache Gradle user home
@@ -82,6 +83,74 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: test-results-${{ matrix.os }}
+          path: "**/build/reports/tests/test/index.html"
+          retention-days: 30
+
+
+  # ──────────────────────────────────────────────
+  # 1b. Windows Build (opt-in via label, disabled by default — 2× slower)
+  #     Activate on PR by adding the 'run-windows' label.
+  # ──────────────────────────────────────────────
+  build-windows:
+    name: "Build & Test (windows-latest, Java 25)"
+    runs-on: windows-latest
+    if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-windows') }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          java-version: "25"
+          distribution: "temurin"
+          cache: gradle
+
+      # ── Install sibling project dependencies (Windows) ──────────────────────
+      - name: Install MDB dependencies
+        run: |
+          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/MDB.git ../MDB
+          cd ../MDB
+          .\gradlew.bat publishToMavenLocal -x test --no-daemon
+          cd ..
+
+      - name: Install PEX dependencies
+        run: |
+          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/PEX.git ../PEX
+          cd ../PEX
+          .\gradlew.bat publishToMavenLocal -x test --no-daemon
+          cd ..
+
+      - name: Install lego-flow dependencies
+        run: |
+          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/lego-flow.git ../lego-flow
+          cd ../lego-flow
+          .\gradlew.bat publishToMavenLocal -x test --no-daemon
+          cd ..
+
+      - name: Cache Gradle user home
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches
+          key: ${{ runner.os }}-gradle-caches-${{ hashFiles('**/*.gradle.kts', '**/gradle.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-caches-
+
+      - name: Download Gradle wrapper
+        run: .\gradlew.bat help --no-daemon
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.readTimeout=60000"
+
+      - name: Compile and run unit tests
+        run: .\gradlew.bat clean compileJava test --parallel --rerun-tasks --no-daemon -x :mdb-sql-benchmarks:test
+        env:
+          CI: true
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-results-windows
           path: "**/build/reports/tests/test/index.html"
           retention-days: 30
 
@@ -111,21 +180,21 @@ jobs:
         run: |
           git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/MDB.git ../MDB
           cd ../MDB
-          mvn -B install -DskipTests --no-transfer-progress
+          ./gradlew publishToMavenLocal -x test --no-daemon
           cd -
 
       - name: Install PEX dependencies
         run: |
           git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/PEX.git ../PEX
           cd ../PEX
-          mvn -B install -DskipTests --no-transfer-progress
+          ./gradlew publishToMavenLocal -x test --no-daemon
           cd -
 
       - name: Install lego-flow dependencies
         run: |
           git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/lego-flow.git ../lego-flow
           cd ../lego-flow
-          mvn -B install -DskipTests --no-transfer-progress
+          ./gradlew publishToMavenLocal -x test --no-daemon
           cd -
 
       - name: Generate aggregate JaCoCo coverage report

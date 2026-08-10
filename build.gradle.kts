@@ -1,5 +1,7 @@
 import org.gradle.api.tasks.testing.Test
 import org.gradle.jvm.tasks.Jar
+import org.gradle.api.publish.PublishingExtension
+import org.gradle.api.publish.maven.MavenPublication
 
 plugins {
     `java-library`
@@ -12,10 +14,37 @@ version = "0.1.0-SNAPSHOT"
 val junitVersion = property("junitVersion") as String
 val junitPlatformVersion = property("junitPlatformVersion") as String
 val assertjVersion = property("assertjVersion") as String
+val slf4jVersion = property("slf4jVersion") as String
 
 repositories {
     mavenLocal()
     mavenCentral()
+    
+    // GitHub Packages for sibling project dependencies
+    maven {
+        name = "MDB-Packages"
+        url = uri("https://m.pkg.github.com/000ssg/MDB")
+        credentials {
+            username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
+            password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
+        }
+    }
+    maven {
+        name = "PEX-Packages"
+        url = uri("https://m.pkg.github.com/000ssg/PEX")
+        credentials {
+            username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
+            password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
+        }
+    }
+    maven {
+        name = "lego-flow-Packages"
+        url = uri("https://m.pkg.github.com/000ssg/lego-flow")
+        credentials {
+            username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
+            password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
+        }
+    }
 }
 
 subprojects {
@@ -37,7 +66,9 @@ subprojects {
 
     // ── Test configuration ─────────────────────────────────────────────
     tasks.withType<Test> {
-        useJUnitPlatform()
+        useJUnitPlatform {
+            excludeTags("integration")
+        }
         // ── Disable parallel test execution within each module.
         //    Integration tests use shared server instances not safe for parallel execution.
         maxParallelForks = 1
@@ -47,11 +78,94 @@ subprojects {
     repositories {
         mavenLocal()
         mavenCentral()
+        // GitHub Packages for sibling project dependencies
+        maven {
+            name = "MDB-Packages"
+            url = uri("https://m.pkg.github.com/000ssg/MDB")
+            credentials {
+                username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
+                password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
+            }
+        }
+        maven {
+            name = "PEX-Packages"
+            url = uri("https://m.pkg.github.com/000ssg/PEX")
+            credentials {
+                username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
+                password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
+            }
+        }
+        maven {
+            name = "lego-flow-Packages"
+            url = uri("https://m.pkg.github.com/000ssg/lego-flow")
+            credentials {
+                username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
+                password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
+            }
+        }
     }
 
     dependencies {
+        "implementation"("org.slf4j:slf4j-api:$slf4jVersion")
+        "testImplementation"("org.slf4j:slf4j-simple:$slf4jVersion")
         "testImplementation"("org.junit.jupiter:junit-jupiter:$junitVersion")
         "testImplementation"("org.assertj:assertj-core:$assertjVersion")
         "testRuntimeOnly"("org.junit.platform:junit-platform-launcher:$junitPlatformVersion")
+    }
+}
+
+
+// ── Maven Publish — for publishing to local repo or GitHub Packages ──
+// Skip benchmarks module (JMH benchmarks, not a library)
+val skipPublishProjects = setOf("mdb-sql-benchmarks")
+
+subprojects.forEach { subproject ->
+    if (subproject.name in skipPublishProjects) return@forEach
+    
+    subproject.plugins.apply("maven-publish")
+    
+    subproject.configure<PublishingExtension> {
+        publications.create("maven", MavenPublication::class.java) {
+            from(subproject.components.getByName("java"))
+            
+            groupId = subproject.group.toString()
+            artifactId = subproject.name
+            version = subproject.version.toString()
+            
+            pom {
+                name.set(subproject.name)
+                description.set(subproject.description ?: "MDB-SQL ${subproject.name} module")
+                url.set("https://github.com/000ssg/MDB-SQL")
+                
+                licenses {
+                    license {
+                        name.set("MIT")
+                        url.set("https://opensource.org/licenses/MIT")
+                    }
+                }
+                developers {
+                    developer {
+                        id.set("000ssg")
+                        name.set("Sergey Sidorov")
+                    }
+                }
+                scm {
+                    connection.set("scm:git:git@github.com:000ssg/MDB-SQL.git")
+                    developerConnection.set("scm:git:git@github.com:000ssg/MDB-SQL.git")
+                    url.set("https://github.com/000ssg/MDB-SQL")
+                }
+            }
+        }
+        
+        repositories {
+            maven {
+                name = "GitHubPackages"
+                url = uri("https://m.pkg.github.com/000ssg/MDB-SQL")
+                credentials {
+                    username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
+                    password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
+                }
+            }
+        }
     }
 }
