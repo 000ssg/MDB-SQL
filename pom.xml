@@ -6,7 +6,7 @@
 
     <groupId>ssg</groupId>
     <artifactId>mdb-sql-project</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <packaging>pom</packaging>
 
     <modules>
@@ -21,9 +21,9 @@
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <mdb.version>0.1.0-SNAPSHOT</mdb.version>
-        <pex.version>0.1.0-SNAPSHOT</pex.version>
-        <lego-flow.version>0.1.0-SNAPSHOT</lego-flow.version>
+        <mdb.version>0.1.0</mdb.version>
+        <pex.version>0.1.0</pex.version>
+        <lego-flow.version>0.1.0</lego-flow.version>
         <jacoco.version>0.8.14</jacoco.version>
     </properties>
 
