@@ -114,17 +114,17 @@ Manages transaction state within a single engine session. Tracks savepoints and 
 <dependency>
     <groupId>ssg</groupId>
     <artifactId>pex-sql-core</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>0.1.0-SNAPSHOT</version>
 </dependency>
 <dependency>
     <groupId>ssg</groupId>
     <artifactId>pex-sql-olap</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>0.1.0-SNAPSHOT</version>
 </dependency>
 <dependency>
     <groupId>ssg</groupId>
     <artifactId>pex-sql-dialects</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>0.1.0-SNAPSHOT</version>
 </dependency>
 <dependency>
     <groupId>ssg</groupId>

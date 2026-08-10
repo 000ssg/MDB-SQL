@@ -9,5 +9,4 @@ dependencies {
     implementation("ssg:pex-nosql-core:${property("pexVersion")}")
     implementation("ssg:pex-nosql-dialects:${property("pexVersion")}")
 
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.4")
 }

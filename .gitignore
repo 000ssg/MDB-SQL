@@ -8,6 +8,9 @@ build/
 # Compiled
 *.class
 *.jar
+
+# Gradle wrapper (must be committed)
+!gradle/wrapper/gradle-wrapper.jar
 *.war
 *.ear
 
@@ -24,3 +27,12 @@ nb-configuration.xml
 *~
 .DS_Store
 *.log
+
+# Agent worktrees
+.claude/
+
+# Cost tracking artifacts
+costs/
+*-guessed-vs-actual-estimates*
+buildSrc/.gradle/
+buildSrc/build/
