@@ -28,6 +28,28 @@ jobs:
           distribution: "temurin"
           cache: gradle
 
+      # ── Install sibling project dependencies ──────────────────────
+      - name: Install MDB dependencies
+        run: |
+          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/MDB.git ../MDB
+          cd ../MDB
+          ./gradlew publishToMavenLocal -x test --no-daemon
+          cd -
+
+      - name: Install PEX dependencies
+        run: |
+          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/PEX.git ../PEX
+          cd ../PEX
+          ./gradlew publishToMavenLocal -x test --no-daemon
+          cd -
+
+      - name: Install lego-flow dependencies
+        run: |
+          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/lego-flow.git ../lego-flow
+          cd ../lego-flow
+          ./gradlew publishToMavenLocal -x test --no-daemon
+          cd -
+
       - name: Build & test
         run: |
           ./gradlew clean compileJava test \
@@ -36,6 +58,7 @@ jobs:
             -x :mdb-sql-benchmarks:test
         env:
           CI: true
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish to GitHub Packages
         run: |
@@ -45,6 +68,7 @@ jobs:
             --no-daemon
         env:
           PACKAGE_PAT: ${{ secrets.PACKAGE_PAT }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

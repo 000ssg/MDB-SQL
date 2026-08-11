@@ -27,6 +27,9 @@ jobs:
   build:
     name: "Build & Test (${{ matrix.os }}, Java ${{ matrix.java }})"
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      packages: read
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
@@ -78,6 +81,7 @@ jobs:
         run: ./gradlew clean compileJava test --parallel --rerun-tasks --no-daemon -x :mdb-sql-benchmarks:test
         env:
           CI: true
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload test results
         uses: actions/upload-artifact@v5
@@ -94,6 +98,9 @@ jobs:
   build-windows:
     name: "Build & Test (windows-latest, Java 25)"
     runs-on: windows-latest
+    permissions:
+      contents: read
+      packages: read
     if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-windows') }}
 
     steps:
@@ -146,6 +153,7 @@ jobs:
         run: .\gradlew.bat clean compileJava test --parallel --rerun-tasks --no-daemon -x :mdb-sql-benchmarks:test
         env:
           CI: true
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload test results
         uses: actions/upload-artifact@v5
