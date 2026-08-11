@@ -174,3 +174,46 @@ Ensure all sibling repos have matching tags.
 ---
 
 **Last Updated**: 2026-08-11
+
+---
+
+## Hotfix Workflow (On-Demand Patch Releases)
+
+The `release-v0.1.0-fix` branch accumulates fixes for the 0.1.x line. Fixes and dependency
+bumps are applied **without** MDB-SQL's own version bump. When ready, publish as 0.1.1, etc.
+
+### Applying a Fix or Dependency Bump
+
+```bash
+git checkout release-v0.1.0-fix
+
+# MDB-SQL-specific fix
+git cherry-pick <commit-hash>
+
+# Upstream dependency update (e.g. MDB 0.1.1 published)
+# Edit gradle.properties: mdbVersion=0.1.1
+# Edit pom.xml: <mdb.version>0.1.1</mdb.version>
+git commit -am "deps: bump MDB to 0.1.1"
+```
+
+Multiple changes accumulate freely. Version only changes at publish time.
+
+### Publishing a Hotfix
+
+1. **Bump MDB-SQL version** on `release-v0.1.0-fix`:
+   - `pom.xml`: `0.1.0` → `0.1.1`
+   - `build.gradle.kts`: `version = "0.1.0"` → `version = "0.1.1"`
+   - Commit: `git commit -am "release: bump to 0.1.1"`
+
+2. **Push the branch**: `git push origin release-v0.1.0-fix`
+
+3. **Trigger the hotfix workflow**:
+   ```bash
+   gh workflow run publish-hotfix.yml \
+     -f branch=release-v0.1.0-fix \
+     -f version=0.1.1 \
+     -f tag_name=v0.1.1
+   ```
+   The workflow clones sibling projects at the latest hotfix tags (v0.1.x).
+
+4. The workflow builds, tests, publishes to GitHub Packages, creates the tag, and pushes.
