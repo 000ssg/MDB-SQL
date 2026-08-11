@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "ssg"
-version = "0.1.0-SNAPSHOT"
+version = "0.1.0"
 
 // Centralize version constants from gradle.properties (using non-deprecated API for Gradle 9.x)
 val junitVersion = property("junitVersion") as String
