@@ -4,7 +4,7 @@ This document describes the development practices, patterns, and conventions use
 
 ## Project Overview
 
-**MDB-SQL** is a multi-module Java project (`groupId=ssg`, version `0.1.0-SNAPSHOT`) that bridges MDB (a columnar Java/C++ database engine) with PEX-SQL (an in-memory SQL engine with dialects and OLAP support). It enables PostgreSQL wire-protocol SQL access to MDB-backed data, with support for OLTP, OLAP, streaming, and multi-dialect SQL. Both **Maven** and **Gradle** build systems are supported.
+**MDB-SQL** is a multi-module Java project (`groupId=ssg`, version `0.2.0-SNAPSHOT`) that bridges MDB (a columnar Java/C++ database engine) with PEX-SQL (an in-memory SQL engine with dialects and OLAP support). It enables PostgreSQL wire-protocol SQL access to MDB-backed data, with support for OLTP, OLAP, streaming, and multi-dialect SQL. Both **Maven** and **Gradle** build systems are supported.
 
 ## Module Layout
 
@@ -358,13 +358,13 @@ mvn clean install
 1. **Never write directly to MDB** — all mutations must go through `TrackingTable` and `RowStore`.
 2. **Type mapping is centralized** — `SqlTypeConversions` is the single source of truth for SQL↔MDB type translation.
 3. **Root POM groupId is ssg** — all child module dependency declarations must use this groupId.
-4. **External dependency versions** — lego-flow version is now `0.1.0-SNAPSHOT` (changed from `1.0.0-SNAPSHOT` in lego-flow productize branch).
+4. **External dependency versions** — lego-flow version is now `0.2.0-SNAPSHOT` (changed from `1.0.0-SNAPSHOT` in lego-flow productize branch).
 
 ### Verification Checklist (Before Any PR)
 
 - [ ] `mvn compile -DskipTests` succeeds
 - [ ] `./gradlew test` succeeds
-- [ ] lego-flow dependency version matches `0.1.0-SNAPSHOT`
+- [ ] lego-flow dependency version matches the current development version
 
 ### Final Verification Protocol (MUST run before reporting "verified")
 

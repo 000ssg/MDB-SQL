@@ -2,7 +2,7 @@
 ![Maven 3.9+](https://img.shields.io/badge/Maven-3.9%2B-C71A36?logo=apachemaven)
 ![Gradle 9.6+](https://img.shields.io/badge/Gradle-9.6%2B-02303A?logo=gradle)
 ![Tests 281](https://img.shields.io/badge/tests-281-brightgreen)
-![Version 0.1.0](https://img.shields.io/badge/version-0.1.0--SNAPSHOT-orange)
+![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
 
 # MDB-SQL
 
@@ -33,6 +33,7 @@ MDB-SQL is a multi-module Java project that bridges **MDB** (a columnar Java/C++
 - [Building and Running](#building-and-running)
 - [Testing](#testing)
 - [Project Structure](#project-structure)
+- [Release Procedure](#release-procedure)
 - [Roadmap](#roadmap)
 - [Authors](#authors)
 
@@ -687,6 +688,13 @@ MDB-SQL/
 
 <a id="roadmap"></a>
 ## Roadmap
+---
+
+<a id="release-procedure"></a>
+## Release Procedure
+
+For the complete step-by-step release guide, see [doc/RELEASE_PROCEDURE.md](doc/RELEASE_PROCEDURE.md).
+
 
 - [x] **Distributed multi-node SQL** — MASTER + REMOTE nodes, delta push, auto-materialize (commit 6)
 - [x] **Temporary namespace (`_temp`)** — `CREATE TEMP TABLE` / `TEMPORARY` / Oracle GTT / MSSQL `#t`; session-scoped, never pushed to master; FK guard (commit 7)

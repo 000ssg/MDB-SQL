@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "ssg"
-version = "0.1.0"
+version = "0.2.0-SNAPSHOT"
 
 val junitVersion = property("junitVersion") as String
 val junitPlatformVersion = property("junitPlatformVersion") as String
