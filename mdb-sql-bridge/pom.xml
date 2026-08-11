@@ -11,7 +11,7 @@
         <relativePath>../pom.xml</relativePath>
     </parent>
 
-    <artifactId>mdb-sql-bridge</artifactId>
+    <artifactId>mdb-sql-project-bridge</artifactId>
 
     <dependencies>
         <dependency>

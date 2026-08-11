@@ -11,7 +11,7 @@
         <relativePath>../pom.xml</relativePath>
     </parent>
 
-    <artifactId>mdb-nosql-bridge</artifactId>
+    <artifactId>mdb-nosql-project-bridge</artifactId>
 
     <dependencies>
         <dependency>
@@ -29,12 +29,10 @@
         <dependency>
             <groupId>ssg</groupId>
             <artifactId>pex-nosql-core</artifactId>
-            <version>${pex.version}</version>
         </dependency>
         <dependency>
             <groupId>ssg</groupId>
             <artifactId>pex-nosql-dialects</artifactId>
-            <version>${pex.version}</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

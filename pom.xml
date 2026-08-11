@@ -29,7 +29,7 @@
 
     <dependencyManagement>
         <dependencies>
-            <!-- MDB artifacts -->
+            <!-- MDB artifacts (from MDB project — do NOT rename) -->
             <dependency>
                 <groupId>ssg</groupId>
                 <artifactId>mdb-api</artifactId>
@@ -57,11 +57,6 @@
             </dependency>
             <dependency>
                 <groupId>ssg</groupId>
-                <artifactId>mdb-sql-server</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>ssg</groupId>
                 <artifactId>mdb-server-java</artifactId>
                 <version>${mdb.version}</version>
             </dependency>
@@ -85,7 +80,7 @@
                 <artifactId>mdb-stat-core</artifactId>
                 <version>${mdb.version}</version>
             </dependency>
-            <!-- PEX-SQL artifacts -->
+            <!-- PEX-SQL artifacts (from PEX project — do NOT rename) -->
             <dependency>
                 <groupId>ssg</groupId>
                 <artifactId>pex-sql-core</artifactId>
@@ -112,7 +107,7 @@
                 <artifactId>lego-flow-service</artifactId>
                 <version>${lego-flow.version}</version>
             </dependency>
-            <!-- PEX-NoSQL artifacts -->
+            <!-- PEX-NoSQL artifacts (from PEX project — do NOT rename) -->
             <dependency>
                 <groupId>ssg</groupId>
                 <artifactId>pex-nosql-core</artifactId>
@@ -123,16 +118,30 @@
                 <artifactId>pex-nosql-dialects</artifactId>
                 <version>${pex.version}</version>
             </dependency>
-            <!-- MDB-SQL-Bridge -->
+            <!-- MDB-SQL own artifacts (published to GitHub Packages — unique names) -->
             <dependency>
                 <groupId>ssg</groupId>
-                <artifactId>mdb-sql-bridge</artifactId>
+                <artifactId>mdb-sql-project-bridge</artifactId>
                 <version>${project.version}</version>
             </dependency>
-            <!-- MDB-NoSQL-Bridge -->
             <dependency>
                 <groupId>ssg</groupId>
-                <artifactId>mdb-nosql-bridge</artifactId>
+                <artifactId>mdb-sql-project-server</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ssg</groupId>
+                <artifactId>mdb-sql-project-integration</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ssg</groupId>
+                <artifactId>mdb-nosql-project-bridge</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ssg</groupId>
+                <artifactId>mdb-nosql-project-integration</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <!-- Test -->
@@ -208,4 +217,19 @@
             </build>
         </profile>
     </profiles>
+
+    <repositories>
+        <repository>
+            <id>github-MDB</id>
+            <url>https://maven.pkg.github.com/000ssg/MDB</url>
+        </repository>
+        <repository>
+            <id>github-PEX</id>
+            <url>https://maven.pkg.github.com/000ssg/PEX</url>
+        </repository>
+        <repository>
+            <id>github-lego-flow</id>
+            <url>https://maven.pkg.github.com/000ssg/lego-flow</url>
+        </repository>
+    </repositories>
 </project>

@@ -23,7 +23,7 @@ repositories {
     // GitHub Packages for sibling project dependencies
     maven {
         name = "MDB-Packages"
-        url = uri("https://m.pkg.github.com/000ssg/MDB")
+        url = uri("https://maven.pkg.github.com/000ssg/MDB")
         credentials {
             username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
             password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
@@ -31,7 +31,7 @@ repositories {
     }
     maven {
         name = "PEX-Packages"
-        url = uri("https://m.pkg.github.com/000ssg/PEX")
+        url = uri("https://maven.pkg.github.com/000ssg/PEX")
         credentials {
             username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
             password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
@@ -39,7 +39,7 @@ repositories {
     }
     maven {
         name = "lego-flow-Packages"
-        url = uri("https://m.pkg.github.com/000ssg/lego-flow")
+        url = uri("https://maven.pkg.github.com/000ssg/lego-flow")
         credentials {
             username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
             password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
@@ -81,7 +81,7 @@ subprojects {
         // GitHub Packages for sibling project dependencies
         maven {
             name = "MDB-Packages"
-            url = uri("https://m.pkg.github.com/000ssg/MDB")
+            url = uri("https://maven.pkg.github.com/000ssg/MDB")
             credentials {
                 username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
                 password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
@@ -89,7 +89,7 @@ subprojects {
         }
         maven {
             name = "PEX-Packages"
-            url = uri("https://m.pkg.github.com/000ssg/PEX")
+            url = uri("https://maven.pkg.github.com/000ssg/PEX")
             credentials {
                 username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
                 password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
@@ -97,7 +97,7 @@ subprojects {
         }
         maven {
             name = "lego-flow-Packages"
-            url = uri("https://m.pkg.github.com/000ssg/lego-flow")
+            url = uri("https://maven.pkg.github.com/000ssg/lego-flow")
             credentials {
                 username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
                 password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
@@ -119,6 +119,18 @@ subprojects {
 // Skip benchmarks module (JMH benchmarks, not a library)
 val skipPublishProjects = setOf("mdb-sql-benchmarks")
 
+// ArtifactId overrides to avoid conflicts with MDB project packages on GitHub Packages.
+// MDB publishes ssg:mdb-sql-bridge, ssg:mdb-sql-server, etc. under the MDB repo.
+// These overrides give MDB-SQL unique artifactIds: mdb-sql-project-*, mdb-nosql-project-*
+val artifactIdOverrides: Map<String, String> = mapOf(
+    "mdb-sql-bridge" to "mdb-sql-project-bridge",
+    "mdb-sql-server" to "mdb-sql-project-server",
+    "mdb-sql-integration" to "mdb-sql-project-integration",
+    "mdb-sql-benchmarks" to "mdb-sql-project-benchmarks",
+    "mdb-nosql-bridge" to "mdb-nosql-project-bridge",
+    "mdb-nosql-integration" to "mdb-nosql-project-integration"
+)
+
 subprojects.forEach { subproject ->
     if (subproject.name in skipPublishProjects) return@forEach
     
@@ -129,7 +141,7 @@ subprojects.forEach { subproject ->
             from(subproject.components.getByName("java"))
             
             groupId = subproject.group.toString()
-            artifactId = subproject.name
+            artifactId = artifactIdOverrides[subproject.name] ?: subproject.name
             version = subproject.version.toString()
             
             pom {
@@ -160,10 +172,10 @@ subprojects.forEach { subproject ->
         repositories {
             maven {
                 name = "GitHubPackages"
-                url = uri("https://m.pkg.github.com/000ssg/MDB-SQL")
+                url = uri("https://maven.pkg.github.com/000ssg/MDB-SQL")
                 credentials {
-                    username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR")
-                    password = project.findProperty("gpr.key") as String? ?: System.getenv("GITHUB_TOKEN")
+                    username = project.findProperty("gpr.user") as String? ?: System.getenv("GITHUB_ACTOR") ?: "000ssg"
+                    password = project.findProperty("gpr.key") as String? ?: System.getenv("PACKAGE_PAT") ?: System.getenv("GITHUB_TOKEN")
                 }
             }
         }

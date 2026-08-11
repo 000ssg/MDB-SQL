@@ -13,6 +13,9 @@ jobs:
   release:
     name: "Build & Publish"
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
 
     steps:
       - name: Checkout repository
@@ -33,7 +36,6 @@ jobs:
             -x :mdb-sql-benchmarks:test
         env:
           CI: true
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish to GitHub Packages
         run: |
@@ -42,7 +44,7 @@ jobs:
             --parallel \
             --no-daemon
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGE_PAT: ${{ secrets.PACKAGE_PAT }}
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

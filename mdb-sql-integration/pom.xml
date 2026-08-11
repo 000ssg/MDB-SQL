@@ -11,17 +11,16 @@
         <relativePath>../pom.xml</relativePath>
     </parent>
 
-    <artifactId>mdb-sql-integration</artifactId>
+    <artifactId>mdb-sql-project-integration</artifactId>
 
     <dependencies>
         <dependency>
             <groupId>ssg</groupId>
-            <artifactId>mdb-sql-bridge</artifactId>
+            <artifactId>mdb-sql-project-bridge</artifactId>
         </dependency>
         <dependency>
             <groupId>ssg</groupId>
             <artifactId>mdb-sql-project-server</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ssg</groupId>

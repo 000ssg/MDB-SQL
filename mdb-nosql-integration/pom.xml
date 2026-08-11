@@ -11,13 +11,12 @@
         <relativePath>../pom.xml</relativePath>
     </parent>
 
-    <artifactId>mdb-nosql-integration</artifactId>
+    <artifactId>mdb-nosql-project-integration</artifactId>
 
     <dependencies>
         <dependency>
             <groupId>ssg</groupId>
-            <artifactId>mdb-nosql-bridge</artifactId>
-            <version>${project.version}</version>
+            <artifactId>mdb-nosql-project-bridge</artifactId>
         </dependency>
         <dependency>
             <groupId>ssg</groupId>
@@ -30,17 +29,14 @@
         <dependency>
             <groupId>ssg</groupId>
             <artifactId>mdb-server-java</artifactId>
-            <version>${mdb.version}</version>
         </dependency>
         <dependency>
             <groupId>ssg</groupId>
             <artifactId>pex-nosql-core</artifactId>
-            <version>${pex.version}</version>
         </dependency>
         <dependency>
             <groupId>ssg</groupId>
             <artifactId>pex-nosql-dialects</artifactId>
-            <version>${pex.version}</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
