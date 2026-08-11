@@ -1,5 +1,4 @@
 import org.gradle.api.tasks.testing.Test
-import org.gradle.jvm.tasks.Jar
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
 
@@ -10,7 +9,6 @@ plugins {
 group = "ssg"
 version = "0.1.0"
 
-// Centralize version constants from gradle.properties (using non-deprecated API for Gradle 9.x)
 val junitVersion = property("junitVersion") as String
 val junitPlatformVersion = property("junitPlatformVersion") as String
 val assertjVersion = property("assertjVersion") as String
@@ -20,7 +18,6 @@ repositories {
     mavenLocal()
     mavenCentral()
     
-    // GitHub Packages for sibling project dependencies
     maven {
         name = "MDB-Packages"
         url = uri("https://maven.pkg.github.com/000ssg/MDB")
@@ -64,13 +61,10 @@ subprojects {
         options.release.set(25)
     }
 
-    // ── Test configuration ─────────────────────────────────────────────
     tasks.withType<Test> {
         useJUnitPlatform {
             excludeTags("integration")
         }
-        // ── Disable parallel test execution within each module.
-        //    Integration tests use shared server instances not safe for parallel execution.
         maxParallelForks = 1
         dependsOn(tasks.named("jar"))
     }
@@ -78,7 +72,6 @@ subprojects {
     repositories {
         mavenLocal()
         mavenCentral()
-        // GitHub Packages for sibling project dependencies
         maven {
             name = "MDB-Packages"
             url = uri("https://maven.pkg.github.com/000ssg/MDB")
@@ -114,17 +107,15 @@ subprojects {
     }
 }
 
-
-// ── Maven Publish — for publishing to local repo or GitHub Packages ──
-// Skip benchmarks module (JMH benchmarks, not a library)
+// ── Maven Publish ──
 val skipPublishProjects = setOf("mdb-sql-benchmarks")
 
-// ArtifactId overrides to avoid conflicts with MDB project packages on GitHub Packages.
-// MDB publishes ssg:mdb-sql-bridge, ssg:mdb-sql-server, etc. under the MDB repo.
-// These overrides give MDB-SQL unique artifactIds: mdb-sql-project-*, mdb-nosql-project-*
+// ArtifactId overrides: published artifacts use unique names to avoid conflicts
+// with sibling projects on GitHub Packages (all share groupId "ssg").
+// Project names follow sibling conventions (ssg:artifactId); published names differ.
 val artifactIdOverrides: Map<String, String> = mapOf(
     "mdb-sql-bridge" to "mdb-sql-project-bridge",
-    "mdb-sql-server" to "mdb-sql-project-server",
+    "mdb-sql-server-impl" to "mdb-sql-project-server",
     "mdb-sql-integration" to "mdb-sql-project-integration",
     "mdb-sql-benchmarks" to "mdb-sql-project-benchmarks",
     "mdb-nosql-bridge" to "mdb-nosql-project-bridge",

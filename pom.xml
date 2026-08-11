@@ -11,7 +11,7 @@
 
     <modules>
         <module>mdb-sql-bridge</module>
-        <module>mdb-sql-server</module>
+        <module>mdb-sql-server-impl</module>
         <module>mdb-sql-integration</module>
         <module>mdb-sql-benchmarks</module>
         <module>mdb-nosql-bridge</module>
@@ -29,7 +29,7 @@
 
     <dependencyManagement>
         <dependencies>
-            <!-- MDB artifacts (from MDB project — do NOT rename) -->
+            <!-- MDB artifacts (from MDB project) -->
             <dependency>
                 <groupId>ssg</groupId>
                 <artifactId>mdb-api</artifactId>
@@ -80,7 +80,7 @@
                 <artifactId>mdb-stat-core</artifactId>
                 <version>${mdb.version}</version>
             </dependency>
-            <!-- PEX-SQL artifacts (from PEX project — do NOT rename) -->
+            <!-- PEX-SQL artifacts (from PEX project) -->
             <dependency>
                 <groupId>ssg</groupId>
                 <artifactId>pex-sql-core</artifactId>
@@ -107,7 +107,7 @@
                 <artifactId>lego-flow-service</artifactId>
                 <version>${lego-flow.version}</version>
             </dependency>
-            <!-- PEX-NoSQL artifacts (from PEX project — do NOT rename) -->
+            <!-- PEX-NoSQL artifacts (from PEX project) -->
             <dependency>
                 <groupId>ssg</groupId>
                 <artifactId>pex-nosql-core</artifactId>

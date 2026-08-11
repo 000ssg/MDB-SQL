@@ -29,23 +29,25 @@ jobs:
           cache: gradle
 
       # ── Install sibling project dependencies ──────────────────────
+      # Always clone from master (not the tag) — sibling projects use SNAPSHOT
+      # versions on master that match what MDB-SQL's gradle.properties expects.
       - name: Install MDB dependencies
         run: |
-          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/MDB.git ../MDB
+          git clone --depth 1 --branch master https://github.com/000ssg/MDB.git ../MDB
           cd ../MDB
           ./gradlew publishToMavenLocal -x test --no-daemon
           cd -
 
       - name: Install PEX dependencies
         run: |
-          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/PEX.git ../PEX
+          git clone --depth 1 --branch master https://github.com/000ssg/PEX.git ../PEX
           cd ../PEX
           ./gradlew publishToMavenLocal -x test --no-daemon
           cd -
 
       - name: Install lego-flow dependencies
         run: |
-          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/lego-flow.git ../lego-flow
+          git clone --depth 1 --branch master https://github.com/000ssg/lego-flow.git ../lego-flow
           cd ../lego-flow
           ./gradlew publishToMavenLocal -x test --no-daemon
           cd -

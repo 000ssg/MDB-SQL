@@ -2,7 +2,7 @@ description = "MDB-SQL Integration Tests"
 
 dependencies {
     implementation(project(":mdb-sql-bridge"))
-    implementation(project(":mdb-sql-server"))
+    implementation(project(":mdb-sql-server-impl"))
 
     implementation("ssg:mdb-server-java:${property("mdbVersion")}")
     implementation("ssg:mdb-distributed-api:${property("mdbVersion")}")

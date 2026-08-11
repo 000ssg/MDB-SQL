@@ -7,6 +7,7 @@ dependencies {
     implementation("ssg:mdb-tx:${property("mdbVersion")}")
     implementation("ssg:mdb-sql-api:${property("mdbVersion")}")
     implementation("ssg:mdb-sql-core:${property("mdbVersion")}")
+    // MDB's SQL server (provides SchemaChangeListener used by MdbDdlBridge)
     implementation("ssg:mdb-sql-server:${property("mdbVersion")}")
     implementation("ssg:mdb-distributed-api:${property("mdbVersion")}")
     implementation("ssg:mdb-distributed-core:${property("mdbVersion")}")
