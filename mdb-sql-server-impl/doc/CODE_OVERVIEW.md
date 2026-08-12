@@ -1,6 +1,6 @@
 # mdb-sql-server — Code Overview
 
-> Part of the [MDB-SQL project](../doc/CODE_OVERVIEW.md).
+> Part of the [MDB-SQL project](../../doc/CODE_OVERVIEW.md).
 
 ---
 
@@ -98,7 +98,7 @@ Maps MDB `ColumnType` to PostgreSQL OIDs (INT4=23, INT8=20, TEXT=25, VARCHAR=104
 
 ## Known Issues and Proposals
 
-See [root CODE_OVERVIEW.md](../doc/CODE_OVERVIEW.md#inconsistencies-inefficiencies-and-ambiguities-found) for the full list. Server-specific issues:
+See [root CODE_OVERVIEW.md](../../doc/CODE_OVERVIEW.md#inconsistencies-inefficiencies-and-ambiguities-found) for the full list. Server-specific issues:
 
 1. **`batchParams` accumulates in memory** — no streaming backpressure between Bind and Sync.
 2. **`txManager` null in standard config** — `BEGIN` silently fails when no `TransactionManager` is provided; `PgWireSession` catches and logs the NPE.

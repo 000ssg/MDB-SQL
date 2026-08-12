@@ -38,7 +38,7 @@ MDB-SQL/
 │       ├── AutoMaterializingFragmentStore.java (master store: materializes deltas into _live after commit)
 │       ├── RemoteTransactionManager.java (explicit-tx commit via commitDelta for remote nodes)
 │       └── RemoteAutoCommitRowStore.java (RowStore decorator for per-row auto-commit on remote)
-├── mdb-sql-server/                (PostgreSQL wire protocol v3 server)
+├── mdb-sql-server-impl/           (PostgreSQL wire protocol v3 server)
 │   └── src/main/java/ssg/mdb/sql/server/
 │       ├── MdbSqlServer.java          (TCP listener, manages sessions)
 │       ├── PgWireSession.java         (per-connection PG wire protocol handler)
@@ -160,7 +160,7 @@ Co-Authored-By: AI assistant
 - **Builder Pattern**: Complex configuration objects (like `MdbSqlServerConfig`) use the Builder pattern.
 
 #### Coding Conventions:
-- Java 24; `--enable-preview` flags required in Maven surefire (configured in benchmarks module pom.xml); Gradle benchmarks module sets equivalent JVM args
+- Java 25 in Maven surefire (configured in benchmarks module pom.xml); Gradle benchmarks module sets equivalent JVM args
 - AssertJ for fluent assertions in tests
 - JUnit 5 for test framework
 - `Given / When / Then` structure within test methods

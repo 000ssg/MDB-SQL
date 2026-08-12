@@ -1,6 +1,6 @@
 # mdb-sql-bridge — Code Overview
 
-> Part of the [MDB-SQL project](../doc/CODE_OVERVIEW.md).
+> Part of the [MDB-SQL project](../../doc/CODE_OVERVIEW.md).
 
 ---
 
@@ -109,7 +109,7 @@ The only class that should be used to create engines. Creates `ColumnStoreRowSto
 
 ## Known Issues and Proposals
 
-See [root CODE_OVERVIEW.md](../doc/CODE_OVERVIEW.md#inconsistencies-inefficiencies-and-ambiguities-found) for the full list. Bridge-specific issues:
+See [root CODE_OVERVIEW.md](../../doc/CODE_OVERVIEW.md#inconsistencies-inefficiencies-and-ambiguities-found) for the full list. Bridge-specific issues:
 
 1. **`MdbPredicateTranslator` not wired** — exists but never called; predicate push-down not active.
 2. **Missing `sqlTypeName` on write** — temporal types may lose their SQL type name if not explicitly set on the MDB descriptor.
