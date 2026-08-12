@@ -1,7 +1,7 @@
 # MDB-SQL Benchmark Results
 
 **Date**: 2026-06-16  
-**JVM**: OpenJDK 64-Bit Server VM (Java 24, -Xmx1500m -Xms256m)  
+**JVM**: OpenJDK 64-Bit Server VM (Java 25, -Xmx1500m -Xms256m)  
 **Profiling**: Java Flight Recorder (JFR) — CPU samples (20ms interval), GC heap summaries  
 **Host**: macOS Darwin 25.5.0  
 **Module**: `mdb-sql-benchmarks` (JUnit 5 test-driver, no JMH overhead)  
@@ -364,7 +364,7 @@ The following items from the "Proposed Actions" section above are now implemente
 **Date**: 2026-06-19  
 **Class**: `PartialFragmentBenchmark` (4 test methods)  
 **Table size**: 10,000 rows  
-**JVM**: OpenJDK 64-Bit Server VM (Java 24, -Xmx1500m -Xms256m)
+**JVM**: OpenJDK 64-Bit Server VM (Java 25, -Xmx1500m -Xms256m)
 
 These benchmarks measure the performance of the partial-fragment-aware update and delete paths introduced in commit 9.  The `TrackingTable.analysePartialFragments()` method uses `PartialFragmentDecider.preferPartial()` (< 25 % threshold) to classify fragments as partial vs full.  The actual `.pfrag` wire encoding is logged and ready for the future `RowStore.writePartialFragment()` injection point.
 

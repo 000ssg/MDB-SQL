@@ -10,7 +10,7 @@ This document tracks all requirements, design decisions, and their evolution thr
 - **Total Commits**: 13
 - **Total Tests**: 281 passing (167 SQL integration/benchmark + 114 NoSQL integration)
 - **Total Lines of Code**: ~10,800
-- **Modules**: 6 (mdb-sql-bridge, mdb-sql-server, mdb-sql-integration, mdb-sql-benchmarks, mdb-nosql-bridge, mdb-nosql-integration)
+- **Modules**: 6 (mdb-sql-bridge, mdb-sql-server-impl, mdb-sql-integration, mdb-sql-benchmarks, mdb-nosql-bridge, mdb-nosql-integration)
 
 ---
 
@@ -744,7 +744,7 @@ All engine variants created by `DialectEngineFactory` share the same MDB namespa
 - `MdbPredicateTranslator.java` — WHERE predicate → MDB filter translation
 - `SqlTransaction.java` — transaction state management
 
-#### New files (mdb-sql-server):
+#### New files (mdb-sql-server-impl):
 - `MdbSqlServer.java` — TCP listener, manages sessions
 - `PgWireSession.java` — per-connection PG wire protocol v3 handler
 - `MdbSqlServerConfig.java` — configuration record with builder
@@ -808,12 +808,12 @@ All 14 integration tests passing. Tests use `InMemoryFragmentStore` (no disk I/O
 
 | Metric | Value |
 |--------|-------|
-| Total commits | 10 |
-| Total tests passing | 167 (150 integration + 17 benchmark) |
-| Total lines of code | ~8,200 |
-| Modules | 4 (mdb-sql-bridge, mdb-sql-server, mdb-sql-integration, mdb-sql-benchmarks) |
-| Java version | 24 (preview enabled) |
-| Build system | Maven 3.9+ |
+| Total commits | 13 |
+| Total tests passing | 281 (167 SQL integration/benchmark + 114 NoSQL integration) |
+| Total lines of code | ~10,800 |
+| Modules | 6 (mdb-sql-bridge, mdb-sql-server-impl, mdb-sql-integration, mdb-sql-benchmarks, mdb-nosql-bridge, mdb-nosql-integration) |
+| Java version | 25 |
+| Build system | Maven 3.9+ / Gradle 9.6+ |
 
 ---
 
@@ -829,10 +829,37 @@ All 14 integration tests passing. Tests use `InMemoryFragmentStore` (no disk I/O
 
 ---
 
+---
+
+## Post-v0.1.0 Changes Summary
+
+The following changes were applied to the documentation in a comprehensive review (commit TBD):
+
+| File | Changes |
+|------|---------|
+| `README.md` | Fixed module name `mdb-sql-server` → `mdb-sql-server-impl`; updated all dependency examples to use published artifact IDs (`mdb-sql-project-bridge`, `mdb-sql-project-server`, etc.); corrected versions to `0.1.0`; fixed Roadmap section (removed released features, added structured future items); fixed section ordering (Release Procedure before Roadmap in TOC) |
+| `REQUIREMENTS.md` | Fixed module name references; updated Project Statistics (commits, tests, LOC, modules, Java 25, Gradle); fixed CLAUDE.md → AGENTS.md reference; added this summary section |
+| `doc/CODE_OVERVIEW.md` | Fixed module name `mdb-sql-server` → `mdb-sql-server-impl`; updated stats (281 tests, 6 modules, Java 25, Gradle); fixed CLAUDE.md → AGENTS.md; added NoSQL test coverage; added Future Considerations reference |
+| `mdb-sql-bridge/doc/CODE_OVERVIEW.md` | No structural changes needed (references correct) |
+| `mdb-sql-server-impl/doc/CODE_OVERVIEW.md` | Fixed parent link path |
+| `mdb-sql-integration/doc/CODE_OVERVIEW.md` | No structural changes needed |
+| `mdb-sql-benchmarks/doc/CODE_OVERVIEW.md` | No structural changes needed |
+| `mdb-sql-bridge/README.md` | Fixed dependency versions to `0.1.0`; fixed Distributed section references |
+| `mdb-sql-server-impl/README.md` | Verified correct (no changes needed) |
+| `mdb-nosql-bridge/README.md` | Fixed CODE_OVERVIEW path; fixed dependency versions to `0.1.0` |
+| `mdb-nosql-integration/README.md` | No changes needed |
+| `doc/BENCHMARK_RESULTS.md` | Fixed Java version references (24 → 25) |
+| `doc/COMPLIANCE.md` | No structural changes needed |
+| `doc/NOSQL_COMPLIANCE.md` | Fixed test count discrepancies |
+| `doc/RELEASE_PROCEDURE.md` | No changes needed |
+| `AGENTS.md` | Verified correctness (no changes needed) |
+
+---
+
 <a id="document-maintenance"></a>
 ## Document Maintenance
 
-This document must be updated with every commit. See `CLAUDE.md` for the full update workflow.
+This document must be updated with every commit. See `AGENTS.md` for the full update workflow.
 
 - Every commit adds a `## Commit:` section with Original Request, Reformulated Requirements, Design Decisions, Implementation Details, and Test Coverage.
 - Every new commit section gets an `<a id="commit-..."></a>` anchor and a TOC entry.

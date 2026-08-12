@@ -33,6 +33,7 @@ MDB-SQL is a multi-module Java project that bridges **MDB** (a columnar Java/C++
 - [Building and Running](#building-and-running)
 - [Testing](#testing)
 - [Project Structure](#project-structure)
+- [Release Procedure](#release-procedure)
 - [Roadmap](#roadmap)
 - [Authors](#authors)
 
@@ -60,7 +61,7 @@ MDB-SQL is a multi-module Java project that bridges **MDB** (a columnar Java/C++
 - **MdbDdlBridge** — intercepts PEX DDL (CREATE TABLE, DROP TABLE) and translates to MDB `SchemaEditor` calls
 - **MdbPredicateTranslator** — translates PEX SQL WHERE predicates into MDB filter expressions for pushdown
 
-### Server (mdb-sql-server)
+### Server (mdb-sql-server-impl)
 
 - **PostgreSQL wire protocol v3** (simple query + extended query); extended-query pipeline (multiple Bind+Execute before Sync) flushed as a single `executeBatch` call at Sync
 - Trust authentication (no password required)
@@ -99,7 +100,7 @@ flowchart TD
 ```mermaid
 flowchart BT
     BRIDGE[mdb-sql-bridge<br/>TrackingTable · Schema · Factory]
-    SERVER[mdb-sql-server<br/>PG Wire v3 · Session · Config]
+    SERVER[mdb-sql-server-impl<br/>PG Wire v3 · Session · Config]
     INTEGRATION[mdb-sql-integration<br/>Integration Tests]
     PEXSQL[ssg:pex-sql-core<br/>InMemoryDatabase · Schema · Table]
     PEXOLAP[ssg:pex-sql-olap<br/>OlapDatabase · Window Functions]
@@ -158,8 +159,8 @@ flowchart LR
 
 | Module | Artifact | Description |
 |--------|----------|-------------|
-| **mdb-sql-bridge** | `ssg:mdb-sql-bridge` | Core bridge: TrackingTable, MdbBackedSchema, engine factory, type conversions, DDL bridge |
-| **mdb-sql-server** | `ssg:mdb-sql-server` | PostgreSQL wire protocol v3 TCP server, per-connection session handler, type mapper |
+| **mdb-sql-bridge** | `ssg:mdb-sql-project-bridge` | Core bridge: TrackingTable, MdbBackedSchema, engine factory, type conversions, DDL bridge |
+| **mdb-sql-server-impl** | `ssg:mdb-sql-project-server` | PostgreSQL wire protocol v3 TCP server, per-connection session handler, type mapper |
 | **mdb-sql-integration** | `ssg:mdb-sql-integration` | Integration tests: DDL/DML, SELECT, OLAP, multi-dialect |
 | **mdb-sql-benchmarks** | `ssg:mdb-sql-benchmarks` | JFR-based benchmarks: engine variants, dialect comparison, query complexity ladder |
 | **mdb-nosql-bridge** | `ssg:mdb-nosql-bridge` | MDB-backed NoSQL engine: TrackingNoSqlCollection, MdbNoSqlDatabase, MdbCollectionSerializer, SimpleJson serializer |
@@ -176,15 +177,15 @@ flowchart LR
 <!-- Core bridge only -->
 <dependency>
     <groupId>ssg</groupId>
-    <artifactId>mdb-sql-bridge</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <artifactId>mdb-sql-project-bridge</artifactId>
+    <version>0.1.0</version>
 </dependency>
 
 <!-- Add the wire server if you need PostgreSQL wire protocol access -->
 <dependency>
     <groupId>ssg</groupId>
-    <artifactId>mdb-sql-server</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <artifactId>mdb-sql-project-server</artifactId>
+    <version>0.1.0</version>
 </dependency>
 ```
 
@@ -198,10 +199,10 @@ repositories {
 
 dependencies {
     // Core bridge only
-    implementation("ssg:mdb-sql-bridge:0.1.0-SNAPSHOT")
+    implementation("ssg:mdb-sql-project-bridge:0.1.0")
 
     // Add the wire server if you need PostgreSQL wire protocol access
-    implementation("ssg:mdb-sql-project-server:0.1.0-SNAPSHOT")
+    implementation("ssg:mdb-sql-project-server:0.1.0")
 }
 ```
 
@@ -585,8 +586,8 @@ var rs = session.execute("SELECT * FROM items WHERE qty > 50 ALLOW FILTERING");
 
 ```kotlin
 dependencies {
-    implementation("ssg:mdb-nosql-bridge:0.1.0-SNAPSHOT")
-    testImplementation("ssg:mdb-nosql-integration:0.1.0-SNAPSHOT")
+    implementation("ssg:mdb-nosql-project-bridge:0.1.0")
+    testImplementation("ssg:mdb-nosql-project-integration:0.1.0")
 }
 ```
 
@@ -662,7 +663,7 @@ MDB-SQL/
       AutoMaterializingFragmentStore.java
       RemoteTransactionManager.java
       RemoteAutoCommitRowStore.java
-  mdb-sql-server/
+  mdb-sql-server-impl/
     pom.xml
     build.gradle.kts
     README.md
@@ -685,18 +686,30 @@ MDB-SQL/
 
 ---
 
+<a id="release-procedure"></a>
+## Release Procedure
+
+For the complete step-by-step release guide, see [doc/RELEASE_PROCEDURE.md](doc/RELEASE_PROCEDURE.md).
+
+---
+
 <a id="roadmap"></a>
 ## Roadmap
 
-- [x] **Distributed multi-node SQL** — MASTER + REMOTE nodes, delta push, auto-materialize (commit 6)
-- [x] **Temporary namespace (`_temp`)** — `CREATE TEMP TABLE` / `TEMPORARY` / Oracle GTT / MSSQL `#t`; session-scoped, never pushed to master; FK guard (commit 7)
-- [ ] MDB predicate pushdown for WHERE clause (use MdbPredicateTranslator)
-- [ ] Connection pooling in MdbSqlServer
-- [ ] TLS support in the wire protocol server
-- [ ] COPY protocol for bulk data loading
-- [ ] Prepared statement caching per connection
-- [ ] Metrics / telemetry endpoint
-- [ ] Native JDBC driver using PG wire protocol
+| Area | Feature | Status |
+|------|---------|--------|
+| **Bridge** | MDB predicate pushdown via `MdbPredicateTranslator` | Planned |
+| **Server** | Connection pooling in `MdbSqlServer` | Planned |
+| **Server** | TLS support in the wire protocol server | Planned |
+| **Server** | COPY protocol for bulk data loading | Planned |
+| **Server** | Prepared statement caching per connection | Planned |
+| **Operations** | Metrics / telemetry endpoint | Planned |
+| **Client** | Native JDBC driver using PG wire protocol | Planned |
+| **Distributed** | `TWO_PHASE_COMMIT` wiring in `DistributedSqlNode` | Planned |
+| **Distributed** | `DISCOVERY` mode (service discovery) | Planned |
+| **Distributed** | Automatic schema replication to remotes | Planned |
+| **Distributed** | Conflict retry policy with backoff | Planned |
+| **Distributed** | `DistributedSqlNode.awaitSync()` for read-your-writes | Planned |
 
 ---
 

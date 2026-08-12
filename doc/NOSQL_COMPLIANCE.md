@@ -108,11 +108,11 @@ Run with:
 
 | Test Class                       | Tests | Coverage                                                              |
 |----------------------------------|-------|-----------------------------------------------------------------------|
-| `NoSqlPersistenceTest`           | 15    | SimpleJson round-trip, serializer, tracking IDs, commitAll, reload    |
-| `MongoDbIntegrationTest`         | 30    | CRUD, query operators, update operators, aggregation, persistence      |
-| `CassandraIntegrationTest`       | 25    | DDL/DML, SELECT WHERE, prepared/batch stmts, COUNT, persistence        |
-| `NoSqlDialectComplianceTest`     | 30    | Nested: MongoDb compliance (20), Cassandra compliance (20), DialectDifferences (10) |
-| `NoSqlBenchmarkIntegrationTest`  | 10    | 10k insert, filter query, aggregation, commitAll timing, partial save  |
+| `NoSqlPersistenceTest`           | 17    | SimpleJson round-trip, serializer, tracking IDs, commitAll, reload    |
+| `MongoDbIntegrationTest`         | 26    | CRUD, query operators, update operators, aggregation, persistence      |
+| `CassandraIntegrationTest`       | 20    | DDL/DML, SELECT WHERE, prepared/batch stmts, COUNT, persistence        |
+| `NoSqlDialectComplianceTest`     | 42    | Nested: MongoDbComplianceTest (15), CassandraComplianceTest (14), DialectDifferences (13) |
+| `NoSqlBenchmarkIntegrationTest`  | 9     | 10k insert, filter query, aggregation, commitAll timing, partial save  |
 
 ## Change History
 

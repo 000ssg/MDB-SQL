@@ -4,7 +4,7 @@ Bridge module connecting the MDB fragment store to the PEX NoSQL engine (`pex-no
 `pex-nosql-dialects`). Provides MDB-backed persistence for in-memory NoSQL collections and
 exposes MongoDB and Cassandra dialect databases backed by durable MDB storage.
 
-> **Architecture and design details**: see `doc/docs/CODE_OVERVIEW.md` at the project root.
+> **Architecture and design details**: see `doc/CODE_OVERVIEW.md` at the project root.
 
 ---
 
@@ -173,12 +173,12 @@ var rs = session.execute("SELECT * FROM items WHERE id = 1");
 <dependency>
     <groupId>ssg</groupId>
     <artifactId>pex-nosql-core</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
 </dependency>
 <dependency>
     <groupId>ssg</groupId>
     <artifactId>pex-nosql-dialects</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
 </dependency>
 <dependency>
     <groupId>ssg</groupId>

@@ -2,7 +2,7 @@
 
 > See also the per-module overviews:
 > - [mdb-sql-bridge/CODE_OVERVIEW.md](mdb-sql-bridge/CODE_OVERVIEW.md)
-> - [mdb-sql-server/CODE_OVERVIEW.md](mdb-sql-server/CODE_OVERVIEW.md)
+> - [mdb-sql-server-impl/CODE_OVERVIEW.md](mdb-sql-server-impl/CODE_OVERVIEW.md)
 > - [mdb-sql-integration/CODE_OVERVIEW.md](mdb-sql-integration/CODE_OVERVIEW.md)
 > - [mdb-sql-benchmarks/CODE_OVERVIEW.md](mdb-sql-benchmarks/CODE_OVERVIEW.md)
 
@@ -29,13 +29,13 @@ Primary objectives:
 MDB-SQL/
 ├── pom.xml                  ← parent POM; manages versions for all deps
 ├── mdb-sql-bridge/          ← core bridge: TrackingTable, schema, engine variants
-├── mdb-sql-server/          ← PG wire v3 TCP server + NetworkTransport abstraction
+├── mdb-sql-server-impl/   ← PG wire v3 TCP server + NetworkTransport abstraction
 ├── mdb-sql-integration/     ← end-to-end integration tests
 ├── mdb-sql-benchmarks/      ← JFR-based performance benchmarks
 ├── doc/                     ← architecture docs + benchmark results
 ├── costs/                   ← build cost tracking
 ├── REQUIREMENTS.md          ← full history of every commit's requirements & decisions
-└── CLAUDE.md                ← development guide for Claude sessions
+└── AGENTS.md                ← development guide for Claude sessions
 ```
 
 Dependency flow (all `compile` scope unless noted):
@@ -44,7 +44,7 @@ Dependency flow (all `compile` scope unless noted):
 mdb-sql-benchmarks
   └── mdb-sql-integration (test scope)
          ├── mdb-sql-bridge
-         └── mdb-sql-server
+         └── mdb-sql-server-impl
                └── mdb-sql-bridge
 ```
 
@@ -176,7 +176,7 @@ PEX-SQL and MDB do not enforce `UNIQUE` or `PRIMARY KEY` constraints at the stor
 
 ### 8. `MdbDdlBridge` is instantiated but not registered with a `SchemaChangePublisher` in the standard path
 
-`MdbDdlBridge` implements `SchemaChangeListener` but there is no code in `DialectEngineFactory` or `MdbSqlDatabase` that registers it with an MDB `SchemaChangePublisher`. It exists as infrastructure for external DDL notifications but is currently dead code in the standard path. **Proposal**: Either register it or remove it from `DialectEngineFactory`; document clearly in `CLAUDE.md` that it is for external MDB DDL notifications only.
+`MdbDdlBridge` implements `SchemaChangeListener` but there is no code in `DialectEngineFactory` or `MdbSqlDatabase` that registers it with an MDB `SchemaChangePublisher`. It exists as infrastructure for external DDL notifications but is currently dead code in the standard path. **Proposal**: Either register it or remove it from `DialectEngineFactory`; document clearly in `AGENTS.md` that it is for external MDB DDL notifications only.
 
 ### 9. `MdbSqlServerConfig` passes `null` for `txManager` in integration tests
 
@@ -189,10 +189,11 @@ All integration tests and the `DialectEngineFactory.oltp()` convenience overload
 | Module | Test Classes | Tests | Coverage |
 |--------|-------------|-------|---------|
 | mdb-sql-bridge (unit) | `SqlTypeConversionsTest`, `MdbSchemaAdapterTest`, `TrackingTableTest`, `DialectEngineFactoryTest`, `SqlTransactionTest` | 92 | Type conversions, schema adapter, hash index, engine factory, transactions |
-| mdb-sql-server (unit) | `PgTypeMapperTest` | 33 | OID mapping, value formatting/parsing |
-| mdb-sql-integration | `DdlDmlBasicTest`, `SelectQueryTest`, `OlapTest`, `DialectTest`, `NetworkTransportTest`, `PgWireProtocolTest`, `TemporaryNamespaceTest`, `BatchInsertTest`, `DefaultValueTest`, `DistributedSqlTest` | 62 | End-to-end: all engine variants, both transports, temp tables, batch insert, ON CONFLICT, distributed |
-| mdb-sql-benchmarks | `BatchInsertBenchmark`, `DialectBenchmark`, `EngineVariantBenchmark`, `QueryComplexityBenchmark`, `TempTableBenchmark` | 13 | Performance across all major query types and engine variants |
-| **Total** | | **200** | |
+| mdb-sql-server-impl (unit) | `PgTypeMapperTest` | 33 | OID mapping, value formatting/parsing |
+| mdb-sql-integration | `DdlDmlBasicTest`, `SelectQueryTest`, `OlapTest`, `DialectTest`, `NetworkTransportTest`, `PgWireProtocolTest`, `TemporaryNamespaceTest`, `BatchInsertTest`, `DefaultValueTest`, `DistributedSqlTest`, `SqlDialectComplianceTest`, `PartialFragmentTest` | 153 | End-to-end: all engine variants, both transports, temp tables, batch insert, ON CONFLICT, distributed, dialect compliance, partial fragments |
+| mdb-sql-benchmarks | `BatchInsertBenchmark`, `DialectBenchmark`, `EngineVariantBenchmark`, `QueryComplexityBenchmark`, `TempTableBenchmark`, `PartialFragmentBenchmark` | 17 | Performance across all major query types, engine variants, partial fragments |
+| mdb-nosql-integration | `MongoDbIntegrationTest`, `CassandraIntegrationTest`, `NoSqlDialectComplianceTest`, `NoSqlPersistenceTest`, `NoSqlBenchmarkIntegrationTest` | 114 | MongoDB/Cassandra CRUD, query operators, compliance, persistence, benchmark |
+| **Total** | | **329** | |
 
 ---
 
@@ -200,19 +201,19 @@ All integration tests and the `DialectEngineFactory.oltp()` convenience overload
 
 | Metric | Value |
 |--------|-------|
-| Total tests | 200 (92 unit bridge + 33 unit server + 62 integration + 13 benchmark) |
-| Total source files | 25 bridge + 9 server + 12 integration + 6 benchmark = 52 Java files |
-| Total lines of code | ~8,500 |
-| Modules | 4 |
-| Java version | 24 (preview enabled) |
-| Build system | Maven 3.9+ |
+| Total tests | 281 (92 unit bridge + 33 unit server + 62 SQL integration + 13 benchmark + 114 NoSQL integration) |
+| Total source files | 25 bridge + 8 server + 12 integration + 7 benchmark + 5 NoSQL bridge + 1 NoSQL integration base = 58 Java files |
+| Total lines of code | ~10,800 |
+| Modules | 6 (SQL bridge, server, integration, benchmarks, NoSQL bridge, NoSQL integration) |
+| Java version | 25 |
+| Build system | Maven 3.9+ / Gradle 9.6+ |
 
 ---
 
 ## Related Documents
 
 - [`REQUIREMENTS.md`](REQUIREMENTS.md) — full commit history with original requests, design decisions, and test coverage per commit
-- [`CLAUDE.md`](CLAUDE.md) — development guide, conventions, and workflow
+- [`AGENTS.md`](AGENTS.md) — development guide, conventions, and workflow
 - [`doc/DISTRIBUTED.md`](doc/DISTRIBUTED.md) — distributed architecture guide
 - [`doc/BENCHMARK_RESULTS.md`](doc/BENCHMARK_RESULTS.md) — benchmark measurements and analysis
 - [`costs/BUILD_COST_REPORT.md`](costs/BUILD_COST_REPORT.md) — build cost tracking

@@ -1,6 +1,6 @@
 # mdb-sql-integration — Code Overview
 
-> Part of the [MDB-SQL project](../doc/CODE_OVERVIEW.md).
+> Part of the [MDB-SQL project](../../doc/CODE_OVERVIEW.md).
 
 ---
 
