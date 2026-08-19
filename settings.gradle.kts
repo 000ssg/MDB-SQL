@@ -8,3 +8,4 @@ include(
     "mdb-nosql-bridge",
     "mdb-nosql-integration"
 )
+include("mdb-sql-demos")

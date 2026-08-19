@@ -1,7 +1,6 @@
 package ssg.mdb.sql.bridge;
 
 import ssg.mdb.api.ColumnDescriptor;
-import ssg.mdb.api.ColumnType;
 import ssg.pex.sql.ast.SqlSupport.SqlDataType;
 
 import java.math.BigDecimal;
