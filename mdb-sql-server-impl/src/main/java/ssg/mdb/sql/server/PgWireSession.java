@@ -7,7 +7,6 @@ import ssg.mdb.sql.bridge.DialectEngineFactory;
 import ssg.pex.result.Result;
 import ssg.pex.sql.dbms.Row;
 import ssg.pex.sql.dbms.result.QueryResult;
-import ssg.pex.sql.dbms.result.DmlResult;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;

@@ -50,21 +50,21 @@ jobs:
       # ── Install sibling project dependencies ──────────────────────
       - name: Install MDB dependencies
         run: |
-          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/MDB.git ../MDB
+          git clone --depth 1  --branch master https://github.com/000ssg/MDB.git ../MDB
           cd ../MDB
           ./gradlew publishToMavenLocal -x test --no-daemon
           cd -
 
       - name: Install PEX dependencies
         run: |
-          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/PEX.git ../PEX
+          git clone --depth 1  --branch master https://github.com/000ssg/PEX.git ../PEX
           cd ../PEX
           ./gradlew publishToMavenLocal -x test --no-daemon
           cd -
 
       - name: Install lego-flow dependencies
         run: |
-          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/lego-flow.git ../lego-flow
+          git clone --depth 1  --branch master https://github.com/000ssg/lego-flow.git ../lego-flow
           cd ../lego-flow
           ./gradlew publishToMavenLocal -x test --no-daemon
           cd -
@@ -117,21 +117,21 @@ jobs:
       # ── Install sibling project dependencies (Windows) ──────────────────────
       - name: Install MDB dependencies
         run: |
-          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/MDB.git ../MDB
+          git clone --depth 1  --branch master https://github.com/000ssg/MDB.git ../MDB
           cd ../MDB
           .\gradlew.bat publishToMavenLocal -x test --no-daemon
           cd ..
 
       - name: Install PEX dependencies
         run: |
-          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/PEX.git ../PEX
+          git clone --depth 1  --branch master https://github.com/000ssg/PEX.git ../PEX
           cd ../PEX
           .\gradlew.bat publishToMavenLocal -x test --no-daemon
           cd ..
 
       - name: Install lego-flow dependencies
         run: |
-          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/lego-flow.git ../lego-flow
+          git clone --depth 1  --branch master https://github.com/000ssg/lego-flow.git ../lego-flow
           cd ../lego-flow
           .\gradlew.bat publishToMavenLocal -x test --no-daemon
           cd ..
@@ -215,21 +215,21 @@ jobs:
       # ── Install sibling project dependencies ──────────────────────
       - name: Install MDB dependencies
         run: |
-          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/MDB.git ../MDB
+          git clone --depth 1  --branch master https://github.com/000ssg/MDB.git ../MDB
           cd ../MDB
           ./gradlew publishToMavenLocal -x test --no-daemon
           cd -
 
       - name: Install PEX dependencies
         run: |
-          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/PEX.git ../PEX
+          git clone --depth 1  --branch master https://github.com/000ssg/PEX.git ../PEX
           cd ../PEX
           ./gradlew publishToMavenLocal -x test --no-daemon
           cd -
 
       - name: Install lego-flow dependencies
         run: |
-          git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/lego-flow.git ../lego-flow
+          git clone --depth 1  --branch master https://github.com/000ssg/lego-flow.git ../lego-flow
           cd ../lego-flow
           ./gradlew publishToMavenLocal -x test --no-daemon
           cd -

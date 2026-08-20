@@ -1,7 +1,6 @@
 package ssg.mdb.sql.bridge;
 
 import ssg.pex.result.Result;
-import ssg.pex.sql.dbms.result.DmlResult;
 import ssg.pex.sql.dbms.transaction.IsolationLevel;
 import ssg.pex.sql.dialects.DialectDatabase;
 

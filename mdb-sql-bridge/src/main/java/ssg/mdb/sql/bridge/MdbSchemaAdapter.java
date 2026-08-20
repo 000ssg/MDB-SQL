@@ -7,7 +7,6 @@ import ssg.mdb.sql.api.RowStore;
 import ssg.mdb.sql.api.SchemaView;
 import ssg.mdb.sql.api.SqlTypeRegistry;
 import ssg.pex.sql.ast.SqlSupport.SqlDataType;
-import ssg.pex.sql.ast.SqlSupport.TableConstraint;
 import ssg.pex.sql.dbms.Column;
 
 import java.util.ArrayList;
