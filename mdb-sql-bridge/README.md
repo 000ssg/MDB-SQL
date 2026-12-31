@@ -2,7 +2,7 @@
 
 ![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
 ![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
-![Tests 92](https://img.shields.io/badge/tests-92-brightgreen)
+![Tests 107](https://img.shields.io/badge/tests-107-brightgreen)
 ![License MIT](https://img.shields.io/badge/license-MIT-green)
 
 Core bridge module connecting MDB (columnar store) to PEX-SQL (in-memory SQL engine). Provides engine variants for OLTP, OLAP, streaming, and multi-dialect SQL, all backed by MDB storage.

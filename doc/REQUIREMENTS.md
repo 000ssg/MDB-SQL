@@ -1026,3 +1026,51 @@ This document must be updated with every commit. See `AGENTS.md` for the full up
 - Gate-failure path exercised deliberately (default 80 % floors before
   the ratchet): the below-floor message renders correctly with the fixed
   format.
+
+## Commit: unify_0_2_0 — Phase 4 (testing) (2026-12-31)
+
+### Changes (global — testing & docs)
+- **Fresh full suite (both reactors, siblings from local Maven)** —
+  `mvn clean test` + `./gradlew clean test --rerun-tasks`: bridge 107,
+  server-impl 33, integration 150, benchmarks 17, nosql-bridge 0,
+  nosql-integration 118, demos 0 — **425 / 0 / 0** in each reactor (dual-
+  reactor parity).
+- **Badge refresh** (Phase 1 seed values → fresh counts): root 281→425;
+  bridge 92→107; integration 153→150; benchmarks 13→17; nosql-integration
+  114→118 (server-impl 33, nosql-bridge 0, demos 0 unchanged). The root
+  README Testing table was rebuilt with per-suite numbers and gained the
+  missing in-module unit rows (bridge 107, server-impl 33); the stale counts
+  in `doc/RELEASE_PROCEDURE.md` and the nosql-integration README (114/281)
+  updated to 118/425.
+- **Latch-based audit** (all 5 `Thread.sleep` sites in the reactor): 1 fix —
+  the readiness `Thread.sleep(150)` in `DistributedSqlTest` removed (the
+  master's coordination port is bound synchronously inside
+  `MdbSqlServer.start()`; `RemoteNodeAcceptor` binds before returning — the
+  sleep was a misleading leftover). Compliant as-is: the two 50 ms poll
+  intervals in `DistributedSqlTest` (deadline-bounded loops — the prescribed
+  pattern) and the two heap-sampling pauses in `BenchmarkBase` (after
+  `System.gc()`, not async waits).
+- **Per-module test-coverage policy entries** — each module's
+  `doc/REQUIREMENTS.md` now carries the module's coverage-policy line (floor
+  + skip reason, per the gate) and its Phase 1/Phase 2 history. Five module
+  files created (bridge, server-impl, integration, benchmarks, demos); the
+  two existing nosql module files appended. `mdb-sql-demos/doc/` completed
+  (NEW `doc/ARCHITECTURE.md` + `doc/REQUIREMENTS.md`) — every module now
+  carries the full standard doc set (demos exception: no `doc/COMPLIANCE.md`,
+  no tests).
+
+### Verification
+- `mvn clean test` — BUILD SUCCESS, 425 run / 0 failures / 0 errors
+- `./gradlew clean test --rerun-tasks` — BUILD SUCCESSFUL, identical
+  per-module totals (425 / 0 / 0)
+- `DistributedSqlTest` after the sleep removal — 7/7 green (targeted
+  re-run)
+
+### REFERENCES (module entries)
+- mdb-sql-bridge/doc/REQUIREMENTS.md — Phase 1 + Phase 2 (D-5) + Phase 4 coverage-policy entries (file created here)
+- mdb-sql-server-impl/doc/REQUIREMENTS.md — Phase 1 + Phase 2 (D-5) + Phase 4 coverage-policy entries (file created here)
+- mdb-sql-integration/doc/REQUIREMENTS.md — Phase 1 + Phase 2 (D-5) + Phase 4 (coverage policy + latch-audit fix) (file created here)
+- mdb-sql-benchmarks/doc/REQUIREMENTS.md — Phase 1 + Phase 2 (D-5) + Phase 4 (out of scope + audit) (file created here)
+- mdb-sql-demos/doc/REQUIREMENTS.md — Phase 1 + Phase 2 (reactor + D-5) + Phase 4 (doc tier completed + out of scope) (file created here)
+- mdb-nosql-bridge/doc/REQUIREMENTS.md — Phase 2 (D-5) + Phase 4 (skip: no in-module tests) entries
+- mdb-nosql-integration/doc/REQUIREMENTS.md — Phase 2 (D-5) + Phase 4 (test-only skip) entries

@@ -1,7 +1,7 @@
 ![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
 ![Maven 3.9+](https://img.shields.io/badge/Maven-3.9%2B-C71A36?logo=apachemaven)
 ![Gradle 9.6+](https://img.shields.io/badge/Gradle-9.6%2B-02303A?logo=gradle)
-![Tests 281](https://img.shields.io/badge/tests-281-brightgreen)
+![Tests 425](https://img.shields.io/badge/tests-425-brightgreen)
 ![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
 
 # MDB-SQL
@@ -534,7 +534,7 @@ mvn test -pl mdb-sql-bridge
 
 MDB-SQL now supports MongoDB and Cassandra dialect NoSQL databases backed by MDB
 fragment storage. The `mdb-nosql-bridge` module wraps PEX NoSQL with MDB persistence;
-`mdb-nosql-integration` provides 114 integration tests.
+`mdb-nosql-integration` provides 118 integration tests.
 
 See [`doc/NOSQL_COMPLIANCE.md`](doc/NOSQL_COMPLIANCE.md) for the full feature support matrix.
 
@@ -599,17 +599,19 @@ dependencies {
 
 | Module | Tests | Focus |
 |--------|------:|-------|
-| mdb-sql-integration | 36 | DDL/DML, SELECT, OLAP, multi-dialect, network, PG wire |
+| mdb-sql-bridge | 107 | TrackingTable, type conversions, schema adapter, transactions, engine factory, interop |
+| mdb-sql-server-impl | 33 | PG wire type mapping |
+| mdb-sql-integration | 45 | DDL/DML, SELECT, OLAP, multi-dialect, partial fragments, network, PG wire |
 | mdb-sql-integration (distributed) | 7 | Master/remote cluster, delta propagation, VACUUM, roles |
 | mdb-sql-integration (temp namespace) | 10 | CREATE TEMP TABLE, cleanup, FK guard, dialect variants |
-| mdb-sql-integration (dialect compliance) | 83 | Full dialect matrix: DDL, DML, Upsert, OLAP, FK, dialect differences |
+| mdb-sql-integration (dialect compliance) | 83 | Full dialect matrix: DDL (24), DML (24), FK (8), OLAP (16), Upsert (5), dialect differences (6) |
 | mdb-sql-benchmarks | 17 | Engine variants, dialect comparison, temp table throughput, partial fragments |
 | mdb-nosql-integration | 26 | MongoDB CRUD, query operators, update operators, aggregation pipeline, persistence |
 | mdb-nosql-integration (Cassandra) | 20 | DDL, DML, SELECT WHERE, prepared statements, batch CQL, persistence |
-| mdb-nosql-integration (compliance) | 42 | Cross-dialect: MongoDb (15), Cassandra (14), DialectDifferences (13) |
+| mdb-nosql-integration (compliance) | 46 | Cross-dialect: MongoDb (15), Cassandra (14), DialectDifferences (17) |
 | mdb-nosql-integration (persistence) | 17 | SimpleJson, serializer, tracking IDs, commitAll, reload |
 | mdb-nosql-integration (benchmark) | 9 | 10k insert, filter query, aggregation, commitAll timing |
-| **Total** | **281** | |
+| **Total** | **425** | |
 
 Testing stack: **JUnit 5**, **AssertJ**.
 

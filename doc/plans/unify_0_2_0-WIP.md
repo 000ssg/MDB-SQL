@@ -65,12 +65,12 @@ Baseline table (measured 2026-12-31):
 | mdb-sql-benchmarks / mdb-sql-demos | — (out of scope) | — |
 | **aggregate (2 in-scope)** | **30.2** | **30** |
 
-### Phase 4 — Testing
-- [ ] fresh full suite: Maven + Gradle (siblings from local Maven)
-- [ ] latch-based audit
-- [ ] badges = fresh counts
-- [ ] per-module test-coverage policy in doc/REQUIREMENTS.md
-- [ ] commit + REQUIREMENTS entry
+### Phase 4 — Testing (done 2026-12-31)
+- [x] fresh full suite: Maven + Gradle (siblings from local Maven) — 425/0/0 both reactors
+- [x] latch-based audit — 1 fix (DistributedSqlTest readiness sleep removed; port bound synchronously in start()); remaining 4 sites compliant (2 poll intervals w/ deadline, 2 benchmark heap-sampling pauses)
+- [x] badges = fresh counts — root 281→425; bridge 92→107; integration 153→150; benchmarks 13→17; nosql-integration 114→118 (server-impl/nosql-bridge/demos unchanged); root Testing table rebuilt with per-suite numbers
+- [x] per-module test-coverage policy in doc/REQUIREMENTS.md — 5 module files created (bridge/server-impl/integration/benchmarks/demos, Phase 1+2+4 entries), 2 nosql files appended; demos doc/ tier completed (NEW doc/ARCHITECTURE.md)
+- [x] commit + REQUIREMENTS entry
 
 ### Phase 5 — Interop
 - [ ] `interop-tests/` module (opt-in, not in normal build; pom + Gradle mirror)

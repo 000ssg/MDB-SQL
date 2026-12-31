@@ -2,7 +2,7 @@
 
 ![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
 ![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
-![Tests 13](https://img.shields.io/badge/tests-13-brightgreen)
+![Tests 17](https://img.shields.io/badge/tests-17-brightgreen)
 ![License MIT](https://img.shields.io/badge/license-MIT-green)
 
 JFR-based performance benchmarks for MDB-SQL: engine-variant comparison,

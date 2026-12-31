@@ -119,12 +119,11 @@ class DistributedSqlTest {
                 .clusterConfig(masterCfg)
                 .build();
 
-        // Start master first so RemoteNodeAcceptor is listening on masterPort+1
+        // Start master first so RemoteNodeAcceptor is listening on masterPort+1.
+        // The coordination port is bound synchronously inside start()
+        // (RemoteNodeAcceptor binds before returning) — no readiness wait needed.
         masterServer = MdbSqlServer.start(masterSrvCfg,
                 new BlockingTransport("localhost", masterPort));
-
-        // Wait briefly for master coordination port to become available
-        Thread.sleep(150);
 
         MdbSqlServerConfig remoteSrvCfg = MdbSqlServerConfig.builder()
                 .host("localhost")

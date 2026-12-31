@@ -135,9 +135,9 @@ version doesn't match the tag, the build will fail.
 publishing. It uses `-x :mdb-sql-benchmarks:test` in both build and publish steps.
 
 ### NoSQL Module Test Count
-The NoSQL integration module (`mdb-nosql-integration`) has 114 tests covering MongoDB,
+The NoSQL integration module (`mdb-nosql-integration`) has 118 tests covering MongoDB,
 Cassandra, compliance, persistence, and benchmarks. This count is included in the total
-of 281 tests.
+of 425 tests.
 
 ---
 
