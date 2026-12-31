@@ -47,16 +47,23 @@ Status legend: ⬜ open · 🟦 in progress · ✅ done · ⛔ blocked
 - [x] sibling resolution verified against upgraded PEX/MDB local publishes — PEX/MDB (unify_0_2_0) + lego-flow (master) re-published to mavenLocal; the upgraded PEX dialect split required the per-dialect dep additions (D-5)
 - [x] commit + REQUIREMENTS entry
 
-### Phase 3 — Coverage policy
-- [ ] `coverageFloors` + `jacocoCoverageGate` (80 % default, ratcheted baselines; benchmarks/demos/integration out of scope)
-- [ ] baseline measured (fresh run) → table below
-- [ ] pin tests for timing-flipping branches (server-impl session/wire paths)
-- [ ] commit + REQUIREMENTS entry
+### Phase 3 — Coverage policy (done 2026-12-31)
+- [x] `coverageFloors` + `jacocoCoverageGate` (80 % default, ratcheted baselines; benchmarks/demos out of scope)
+- [x] baseline measured (fresh run) → table below
+- [x] pin tests for timing-flipping branches — AUDIT: N/A (no timing branches in bridge/server-impl main code; recorded in the ledger)
+- [x] commit + REQUIREMENTS entry
 
-Baseline table (fill in Phase 3):
+Baseline table (measured 2026-12-31):
 
 | module | line % | floor |
 |--------|--------|-------|
+| mdb-sql-bridge | 45.11 | 45 |
+| mdb-sql-server-impl | 6.27 | 5 |
+| mdb-sql-integration | — (test-only) | — |
+| mdb-nosql-integration | — (test-only) | — |
+| mdb-nosql-bridge | — (no in-module tests) | — |
+| mdb-sql-benchmarks / mdb-sql-demos | — (out of scope) | — |
+| **aggregate (2 in-scope)** | **30.2** | **30** |
 
 ### Phase 4 — Testing
 - [ ] fresh full suite: Maven + Gradle (siblings from local Maven)

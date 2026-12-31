@@ -198,13 +198,23 @@ mvn install -DskipTests
 
 ## Coverage Policy
 
-- JaCoCo is a Maven profile (`-Pjacoco-coverage`, aggregate report, no check)
-  today; the CI coverage-gate job is report-only. The Gradle real gate
-  (`coverageFloors` + `jacocoCoverageGate`, 80 % default, ratcheted
-  baselines; benchmarks/demos/integration-tagged tests out of scope) is the
-  unify_0_2_0 target — see `doc/plans/coverage/` ledger once created.
-- The ledger lives in `doc/plans/coverage/WIP_COVERAGE.md` (once created);
-  per-module coverage policy entries go to each module's `doc/REQUIREMENTS.md`.
+- JaCoCo attaches ONLY with `-PenableCoverage=true` (Gradle) — normal builds
+  pay zero instrumentation cost. The Maven `-Pjacoco-coverage` profile
+  (aggregate report, no check) remains for the report-only CI job until the
+  CI re-shape replaces it.
+- The Coverage Gate is a REAL gate: per-module LINE floor (80 % default,
+  ratcheted baseline floors in root `build.gradle.kts` `coverageFloors`),
+  aggregate floor in the same file; missing exec data hard-fails.
+  `mdb-sql-benchmarks` / `mdb-sql-demos` are OUT of the floor; test-only
+  modules (`*-integration`) and `mdb-nosql-bridge` (suite lives in
+  mdb-nosql-integration) are skipped with a log line.
+- Floors are ratchets calibrated to the measurement with a variance margin.
+  Raise a module's floor in `build.gradle.kts` `coverageFloors` once its
+  coverage climbs. A zero-headroom floor plus CI timing variance flips the
+  gate — the fix is pin tests (see Testing), never lowering the floor.
+- The ledger lives in `doc/plans/coverage/WIP_COVERAGE.md` (baseline, skip
+  policy, climb targets); per-module coverage policy entries go to each
+  module's `doc/REQUIREMENTS.md`.
 
 ## Testing Guidelines for CI Reliability
 

@@ -979,3 +979,50 @@ This document must be updated with every commit. See `AGENTS.md` for the full up
   artifacts.
 - README badge counts (Phase 1 seed values) are provisional until the
   Phase 4 refresh — the fresh per-module counts above are the reference.
+
+## Commit: unify_0_2_0 — Phase 3 (coverage policy) (2026-12-31)
+
+### Changes (global — build system + coverage policy)
+- **Real Gradle coverage gate** (lego-flow/PEX/MDB pattern, cloned into
+  root `build.gradle.kts`): JaCoCo 0.8.14 attaches ONLY with
+  `-PenableCoverage=true` (normal builds pay zero instrumentation cost);
+  per-module `jacocoTestReport` (XML required); root
+  `jacocoCoverageGate` task enforces per-module LINE floors
+  (`coverageFloors`, 80 % default) + aggregate floor, with
+  `-PcoverageFloorOverride` escape hatch; missing exec data hard-fails.
+- **Baseline** (fresh run 2026-12-31) → ratcheted floors:
+  `mdb-sql-bridge` 45.11 % → 45; `mdb-sql-server-impl` 6.27 % → 5;
+  AGGREGATE 30.2 % → 30 (2 in-scope modules).
+- **Gate skip semantics** (classified, logged — the sibling gate silently
+  dropped empty reports): test-only modules (`mdb-sql-integration`,
+  `mdb-nosql-integration` — no `src/main`, report empty by design) and
+  `mdb-nosql-bridge` (production code, zero in-module tests — suite lives
+  in `mdb-nosql-integration`) are skipped with a reason line; benchmarks
+  + demos are out of scope; anything else missing a report with test
+  results present is a hard failure.
+- **Format-bug fix vs the cloned gate** — the sibling failure-message
+  branches use `String.format("%0f", …)`, which throws
+  `MissingFormatWidthException` (Java's `0` flag requires an explicit
+  width) the first time the gate actually fails. Both MDB-SQL copies of
+  that branch now use `%3.0f` (the sibling projects carry the latent bug
+  — their baselines are green, so the branch never executes; noted for a
+  follow-up).
+- **NEW `doc/plans/coverage/WIP_COVERAGE.md`** — ledger: policy,
+  measurement-scope note (in-module tests measure in-module code; the
+  `*-integration` suites cover the bridge/server code externally),
+  baseline table, skip policy, pin-test audit, climb targets.
+- **Pin-test audit** — N/A at baseline: bridge + server-impl main code
+  contain no timing-flipping branches (0 hits for
+  `currentTimeMillis|nanoTime|Instant.now|Duration|timeout|Thread.sleep|
+  deadline|stale`); recorded in the ledger.
+- Root AGENTS.md Coverage Policy updated to the live gate.
+
+### Verification
+- `./gradlew clean test -PenableCoverage=true jacocoTestReport
+  jacocoCoverageGate` (fresh): per-module lines 45.1 % (45 ok) / 6.3 %
+  (5 ok); AGGREGATE 30.2 % (30 ok); skips logged with reasons;
+  `coverage-gate: PASS`; suite 425 / 0 / 0 (same totals as the Phase 2
+  run).
+- Gate-failure path exercised deliberately (default 80 % floors before
+  the ratchet): the below-floor message renders correctly with the fixed
+  format.

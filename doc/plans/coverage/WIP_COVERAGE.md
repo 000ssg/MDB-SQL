@@ -1,0 +1,84 @@
+# Coverage Ledger — unify_0_2_0
+
+Append-only record of coverage baselines, floor ratchets, and pin tests.
+The live floors are in root `build.gradle.kts` → `coverageFloors`; this
+ledger explains WHY each floor is where it is. Per-module coverage policy
+entries live in each module's `doc/REQUIREMENTS.md`.
+
+Policy (mirrors lego-flow / PEX / MDB): per-module LINE floor, 80 % default;
+modules measured below 80 % in the baseline get a ratcheted floor at the next
+lower 5 % step so they have room to climb. `mdb-sql-benchmarks` (performance
+measurements, not correctness tests) and `mdb-sql-demos` (usage examples) are
+OUT of the Java floor. Missing exec data hard-fails the gate. Test-only
+modules (no production classes) and no-in-module-test modules are skipped
+with a log line. A zero-headroom floor plus CI timing variance flips the
+gate — the fix is pin tests, never lowering the floor.
+
+## Measurement scope note
+
+Per-module measurement counts each module's OWN in-module tests against its
+OWN production classes. The two `*-integration` modules are test-only (no
+`src/main`): their tests exercise the bridge/server code, which is measured
+in those modules' own in-module runs instead. Consequences at baseline:
+
+- `mdb-sql-server-impl` measures only `PgTypeMapperTest` — the wire/session
+  state machine (`PgWireSession`, transports) is exercised by
+  `mdb-sql-integration` (`PgWireProtocolTest`, `NetworkTransportTest`), so
+  the module reads 6.3 %.
+- `mdb-nosql-bridge` has no in-module tests at all — its whole suite lives in
+  `mdb-nosql-integration` — so it cannot be measured in-module.
+
+## Baseline (unify_0_2_0, JDK 25, JaCoCo 0.8.14)
+
+Measured: `./gradlew clean test -PenableCoverage=true jacocoTestReport
+jacocoCoverageGate` (fresh run, 2026-12-31).
+
+| module | line % | floor | note |
+|--------|--------|-------|------|
+| mdb-sql-bridge | 45.11 | 45 | distributed classes + predicate translator unwired (see root ARCHITECTURE known limitations) |
+| mdb-sql-server-impl | 6.27 | 5 | in-module: `PgTypeMapperTest` only; wire/session covered externally (see scope note) |
+| mdb-sql-integration | — | — | test-only module; skipped |
+| mdb-nosql-integration | — | — | test-only module; skipped |
+| mdb-nosql-bridge | — | — | no in-module tests (suite in mdb-nosql-integration); skipped |
+| mdb-sql-benchmarks | — | — | out of scope (performance) |
+| mdb-sql-demos | — | — | out of scope (demo apps) |
+| **aggregate (2 in-scope modules)** | **30.2** | **30** | ratchet upward as module floors climb |
+
+## Gate skip policy
+
+| category | modules | behaviour |
+|----------|---------|-----------|
+| test-only | mdb-sql-integration, mdb-nosql-integration | no production classes — the report is empty by design; gate logs `SKIPPED — test-only module (no production classes)` |
+| no in-module tests | mdb-nosql-bridge | production code tested from mdb-nosql-integration; gate logs `SKIPPED — no in-module tests` — a missing report WITH test results still hard-fails (exec wiring broken) |
+| out of scope | mdb-sql-benchmarks, mdb-sql-demos | performance/demo modules; excluded from the floor |
+
+## Pin tests
+
+Audited 2026-12-31: no timing-flipping branches in the measured modules —
+`mdb-sql-bridge` and `mdb-sql-server-impl` main code contain no
+timeouts / backoffs / staleness windows / deadline logic (grep:
+`currentTimeMillis|nanoTime|Instant.now|Duration|timeout|Thread.sleep|
+deadline|stale` → 0 hits). Coverage is stable across runs; no pin tests
+required at baseline.
+
+## Floor history
+
+- 2026-12-31 — baseline set (Phase 3): bridge 45, server-impl 5, aggregate 30.
+  Uniform target 80 %; the ledger tracks the climb (test-work targets below).
+
+## Climb targets (for future sessions — coverage is the task list)
+
+1. **mdb-sql-server-impl (6 %)** — add in-module wire tests:
+   `PgWireSession` handshake/simple-query/extended-query cycles against a
+   scripted `DataChannel` (no socket needed), transport lifecycle tests for
+   `BlockingTransport` (port 0). This is the single biggest floor-climb
+   lever.
+2. **mdb-sql-bridge (45 %)** — distributed classes
+   (`DistributedSqlNode`, remote stores) are covered only by
+   `DistributedSqlTest` (external module); predicate-translation paths
+   (`MdbPredicateTranslator`) have no callers — either wire them (root
+   ARCHITECTURE limitation #1) or unit-test them standalone.
+3. **mdb-nosql-bridge (unmeasurable in-module)** — either add a thin
+   in-module test suite (serializer + tracking) so the module can carry a
+   floor, or keep it skipped and document the external-suite coverage in
+   its doc/REQUIREMENTS.md.
