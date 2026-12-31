@@ -29,3 +29,16 @@ and [doc/ARCHITECTURE.md](ARCHITECTURE.md).
   lower 5 % step) in root `build.gradle.kts` `coverageFloors`, enforced by
   `jacocoCoverageGate` with `-PenableCoverage=true`. Ledger:
   doc/plans/coverage/WIP_COVERAGE.md.
+
+## Commit: unify_0_2_0 Phase 5 — interop module (2026-12-31)
+
+### Changes
+- The 8 interop test methods (14 executions) of `InteroperabilityTest`
+  moved to the new opt-in `mdb-sql-interop-tests` module
+  (`BridgeRoundTripInteropTest` / `MultiDialectInteropTest` /
+  `OlapInteropTest`); `fullPipeline_createTableInsertSelect` stays as the
+  one in-build smoke cell. Module badge 107 → 93.
+- Coverage: the in-module measurement scope shrank with the moved tests
+  (45.11 % → 44.3 %) — the LINE floor was re-ratcheted 45 → 40 (next lower
+  5 % step; structural re-calibration, recorded in
+  doc/plans/coverage/WIP_COVERAGE.md floor history).

@@ -19,6 +19,7 @@ PostgreSQL-compatible tool — `psql`, JDBC, DBeaver — against columnar MDB da
 | `mdb-nosql-bridge` | MDB-backed NoSQL engine — mirrors pex-nosql onto MDB storage |
 | `mdb-nosql-integration` | NoSQL integration tests (no production code) |
 | `mdb-sql-demos` | Usage examples / `DemoRunner` scenarios (both reactors; not published) |
+| `mdb-sql-interop-tests` | Opt-in interop cells: PEX ↔ MDB ↔ MDB-SQL pipeline, per-dialect SQL, OLAP/mixed (`run-interop` CI job; never in the normal build) |
 
 Project architecture (module split, design decisions, known limitations):
 [doc/ARCHITECTURE.md](doc/ARCHITECTURE.md).
@@ -194,7 +195,7 @@ mvn install -DskipTests
 - [ ] `./gradlew test` succeeds
 - [ ] No module references a non-`ssg` groupId for inter-module deps
 - [ ] All modules with tests declare JUnit + AssertJ test dependencies
-- [ ] Both reactors list the same module set (7 modules; benchmarks + demos not published)
+- [ ] Both reactors list the same module set (8 modules; benchmarks + demos + interop-tests not published)
 
 ## Coverage Policy
 
@@ -206,8 +207,8 @@ mvn install -DskipTests
   ratcheted baseline floors in root `build.gradle.kts` `coverageFloors`),
   aggregate floor in the same file; missing exec data hard-fails.
   `mdb-sql-benchmarks` / `mdb-sql-demos` are OUT of the floor; test-only
-  modules (`*-integration`) and `mdb-nosql-bridge` (suite lives in
-  mdb-nosql-integration) are skipped with a log line.
+  modules (`*-integration`, `mdb-sql-interop-tests`) and `mdb-nosql-bridge`
+  (suite lives in mdb-nosql-integration) are skipped with a log line.
 - Floors are ratchets calibrated to the measurement with a variance margin.
   Raise a module's floor in `build.gradle.kts` `coverageFloors` once its
   coverage climbs. A zero-headroom floor plus CI timing variance flips the

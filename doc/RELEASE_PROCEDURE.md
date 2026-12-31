@@ -137,7 +137,7 @@ publishing. It uses `-x :mdb-sql-benchmarks:test` in both build and publish step
 ### NoSQL Module Test Count
 The NoSQL integration module (`mdb-nosql-integration`) has 118 tests covering MongoDB,
 Cassandra, compliance, persistence, and benchmarks. This count is included in the total
-of 425 tests.
+of 411 tests.
 
 ---
 

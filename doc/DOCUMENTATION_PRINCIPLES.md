@@ -138,6 +138,6 @@ Rules:
   MDB-SQL has no separate patterns file.
 - The per-module `AGENTS.md` files carry module-specific strategic/tactical
   detail only; per-module `doc/REQUIREMENTS.md` files are the append-only
-  histories. MDB-SQL is a flat module set (7 modules, no aggregators); the
+  histories. MDB-SQL is a flat module set (8 modules, no aggregators); the
   sibling projects (PEX, MDB, lego-flow) are external pinned dependencies,
   not modules.

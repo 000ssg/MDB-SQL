@@ -72,13 +72,13 @@ Baseline table (measured 2026-12-31):
 - [x] per-module test-coverage policy in doc/REQUIREMENTS.md — 5 module files created (bridge/server-impl/integration/benchmarks/demos, Phase 1+2+4 entries), 2 nosql files appended; demos doc/ tier completed (NEW doc/ARCHITECTURE.md)
 - [x] commit + REQUIREMENTS entry
 
-### Phase 5 — Interop
-- [ ] `interop-tests/` module (opt-in, not in normal build; pom + Gradle mirror)
-- [ ] move InteroperabilityTest cells (bridge round-trips, dialect coverage, server-impl wire) — in-build smoke cell decision in WIP.md
-- [ ] expand cells where reasonable (per-dialect SQL through the bridge)
-- [ ] `doc/ci-groups.md` + `doc/COMPATIBILITY.md` (doc sync rule)
-- [ ] local run against upgraded PEX/MDB, results in WIP.md
-- [ ] commit + REQUIREMENTS entry
+### Phase 5 — Interop (done 2026-12-31)
+- [x] `mdb-sql-interop-tests` module (opt-in, not in normal build; pom + Gradle mirror — named per the repo's module-prefix convention; the WIP shorthand was `interop-tests`)
+- [x] moved the 8 InteroperabilityTest methods (14 execs) into cells: `BridgeRoundTripInteropTest` (3), `MultiDialectInteropTest` (12 = 3×4 dialects), `OlapInteropTest` (3). Smoke-cell decision: `fullPipeline_createTableInsertSelect` stays in `mdb-sql-bridge` as the one in-build smoke test (normal build always checks the contract). Wire cell: NOT added — wire coverage lives in-build in `mdb-sql-integration` (PgWireProtocolTest/NetworkTransportTest); duplicating it in the interop module adds nothing. Recorded in the module doc/REQUIREMENTS.md + root entry.
+- [x] cell expansion: `multiDialect_joinRoundTrip` (JOIN × 4 dialects — joins were previously exercised only on POSTGRESQL)
+- [x] `doc/ci-groups.md` + `doc/COMPATIBILITY.md` (matrix + doc sync rule)
+- [x] local run against upgraded PEX/MDB (mavenLocal): Gradle 18/18 + Maven 18/18 green (all four dialects, incl. the new JOIN cell); normal builds unaffected (411/0/0 both reactors; plain build skips the module — verified SKIPPED); coverage floors re-ratcheted for the shrunken bridge scope (bridge 45→40, aggregate 30→25; ledger floor history)
+- [x] commit + REQUIREMENTS entry
 
 ### Phase 6 — CI
 - [ ] ci.yml re-shape (label policy; real coverage-gate job; interop job on `run-interop` with sibling-install steps)

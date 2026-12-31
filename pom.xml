@@ -17,6 +17,8 @@
         <module>mdb-nosql-bridge</module>
         <module>mdb-nosql-integration</module>
         <module>mdb-sql-demos</module>
+        <!-- Opt-in only — surefire skipInteropTests=true by default (doc/ci-groups.md) -->
+        <module>mdb-sql-interop-tests</module>
     </modules>
 
     <properties>

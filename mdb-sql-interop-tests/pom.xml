@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>ssg</groupId>
+        <artifactId>mdb-sql-project</artifactId>
+        <version>0.2.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>mdb-sql-interop-tests</artifactId>
+    <name>MDB-SQL Interop Tests — PEX ↔ MDB ↔ MDB-SQL interoperability (in-process)</name>
+
+    <description>
+        Interoperability cells for the MDB-SQL bridge: the full pipeline
+        (PEX parses SQL → MDB-SQL routes to the dialect engine → MDB stores →
+        PEX result types flow back), per-dialect SQL for all four dialects,
+        and the OLAP / mixed engine variants. In-process only — no external
+        services; the reference implementations are the sibling projects
+        (ssg:pex, ssg:mdb at 0.2.0-SNAPSHOT), resolved from the local Maven
+        repository first. Excluded from install/deploy lifecycle — this
+        module is for testing only.
+    </description>
+
+    <!-- Skip interop tests by default — opt-in only (see doc/ci-groups.md) -->
+    <properties>
+        <skipInteropTests>true</skipInteropTests>
+        <!-- Parallel interop group to run (see doc/ci-groups.md):
+             interop-sql
+             Unset = run everything (default: all groups). -->
+        <interop.group/>
+        <!-- Fail when a group is requested but matches no tests (typo guard). -->
+        <interop.failIfNoTests>false</interop.failIfNoTests>
+    </properties>
+
+    <dependencies>
+        <!-- MDB-SQL module under test (test scope — nothing here is published) -->
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>mdb-sql-project-bridge</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Sibling APIs exercised by the cells -->
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>mdb-api</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>mdb-server-java</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialects</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialect-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialect-mysql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialect-oracle</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialect-mssql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Testing -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-simple</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <!-- Exclude from Maven install/deploy -->
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-install-plugin</artifactId>
+                <version>3.1.2</version>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-deploy-plugin</artifactId>
+                <version>3.1.2</version>
+                <configuration>
+                    <skip>true</skip>
+                </configuration>
+            </plugin>
+
+            <!-- Skip interop tests by default — require explicit activation -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+                <configuration>
+                    <skipTests>${skipInteropTests}</skipTests>
+                    <groups>${interop.group}</groups>
+                    <failIfNoTests>${interop.failIfNoTests}</failIfNoTests>
+                    <systemPropertyVariables>
+                        <interop.group>${interop.group}</interop.group>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

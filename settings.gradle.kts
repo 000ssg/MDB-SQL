@@ -9,3 +9,6 @@ include(
     "mdb-nosql-integration"
 )
 include("mdb-sql-demos")
+// Opt-in only — never compiled/run by a plain `./gradlew test`
+// (build.gradle.kts gates compileTestJava + Test on -PskipInteropTests=false)
+include("mdb-sql-interop-tests")

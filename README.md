@@ -1,7 +1,7 @@
 ![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
 ![Maven 3.9+](https://img.shields.io/badge/Maven-3.9%2B-C71A36?logo=apachemaven)
 ![Gradle 9.6+](https://img.shields.io/badge/Gradle-9.6%2B-02303A?logo=gradle)
-![Tests 425](https://img.shields.io/badge/tests-425-brightgreen)
+![Tests 411](https://img.shields.io/badge/tests-411-brightgreen)
 ![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
 
 # MDB-SQL
@@ -166,6 +166,7 @@ flowchart LR
 | **mdb-nosql-bridge** | `ssg:mdb-nosql-project-bridge` | MDB-backed NoSQL engine: TrackingNoSqlCollection, MdbNoSqlDatabase, MdbCollectionSerializer, SimpleJson serializer |
 | **mdb-nosql-integration** | `ssg:mdb-nosql-project-integration` | NoSQL integration tests: MongoDB, Cassandra, persistence, compliance |
 | **mdb-sql-demos** | (not published) | Usage examples and scenario demonstrations (`DemoRunner`) |
+| **mdb-sql-interop-tests** | (not published) | Opt-in interop cells: PEX ↔ MDB ↔ MDB-SQL pipeline, per-dialect SQL, OLAP/mixed (run-interop CI job) |
 
 ---
 
@@ -599,7 +600,7 @@ dependencies {
 
 | Module | Tests | Focus |
 |--------|------:|-------|
-| mdb-sql-bridge | 107 | TrackingTable, type conversions, schema adapter, transactions, engine factory, interop |
+| mdb-sql-bridge | 93 | TrackingTable, type conversions, schema adapter, transactions, engine factory, interop smoke |
 | mdb-sql-server-impl | 33 | PG wire type mapping |
 | mdb-sql-integration | 45 | DDL/DML, SELECT, OLAP, multi-dialect, partial fragments, network, PG wire |
 | mdb-sql-integration (distributed) | 7 | Master/remote cluster, delta propagation, VACUUM, roles |
@@ -611,7 +612,7 @@ dependencies {
 | mdb-nosql-integration (compliance) | 46 | Cross-dialect: MongoDb (15), Cassandra (14), DialectDifferences (17) |
 | mdb-nosql-integration (persistence) | 17 | SimpleJson, serializer, tracking IDs, commitAll, reload |
 | mdb-nosql-integration (benchmark) | 9 | 10k insert, filter query, aggregation, commitAll timing |
-| **Total** | **425** | |
+| **Total** | **411** | |
 
 Testing stack: **JUnit 5**, **AssertJ**.
 
@@ -624,8 +625,8 @@ All integration tests use `InMemoryFragmentStore` for volatile MDB storage — n
 
 ```
 MDB-SQL/
-  pom.xml                      Maven root (7 modules)
-  build.gradle.kts             Gradle root (7 modules)
+  pom.xml                      Maven root (8 modules)
+  build.gradle.kts             Gradle root (8 modules)
   settings.gradle.kts          Gradle module declarations
   gradle.properties            version pins (siblings, JUnit, AssertJ, SLF4J)
   gradlew                      Gradle wrapper

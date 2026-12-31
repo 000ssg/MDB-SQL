@@ -10,7 +10,7 @@ in `doc/REQUIREMENTS.md`.
 - [x] Phase 2: build & deps (siblings from the upgraded PEX/MDB unify branches)
 - [x] Phase 3: coverage policy (Gradle real gate, 80 % floors)
 - [x] Phase 4: testing (fresh 425/0/0 both reactors; latch audit 1 fix; badges refreshed; per-module coverage policy entries)
-- [ ] Phase 5: interop (opt-in `interop-tests` module — PEX↔MDB↔MDB-SQL, doc/ci-groups.md, doc/COMPATIBILITY.md)
+- [x] Phase 5: interop (opt-in mdb-sql-interop-tests module, 18/18 local green, doc/ci-groups.md + doc/COMPATIBILITY.md)
 - [ ] Phase 6: CI (ci.yml re-shape; release.yml + publish-hotfix.yml verified current)
 - [ ] Phase 7: final verification + docs sync
 
