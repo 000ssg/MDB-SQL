@@ -864,3 +864,73 @@ This document must be updated with every commit. See `AGENTS.md` for the full up
 - Every commit adds a `## Commit:` section with Original Request, Reformulated Requirements, Design Decisions, Implementation Details, and Test Coverage.
 - Every new commit section gets an `<a id="commit-..."></a>` anchor and a TOC entry.
 - Project Statistics are updated after each commit.
+
+## Commit: unify_0_2_0 — Phase 1 (structure & docs) (2026-12-31)
+
+### Changes (global — structure & docs)
+- **Root `AGENTS.md`** — rewritten to the sibling-project (PEX/MDB/root
+  lego-flow) guide shape: Project Purpose, Module Overview (7 modules),
+  Key Interfaces, Code Organization (RowStore rule, Result monad, row-ID
+  contract, type mapping, SLF4J, builders), Testing (categories, naming,
+  commands), Requirements Documentation (ownership rule), Standard Module
+  Structure + Documentation Scoping + Format Rules, Build System Consistency
+  (dual reactor, sibling artifact pins `0.2.0-SNAPSHOT`, published
+  artifactId overrides, demos Gradle-only), Coverage Policy (current:
+  Maven-only profile + report-only CI gate; real-gate target noted), Testing
+  Guidelines for CI Reliability (anti-patterns, structural rules, Final
+  Verification Protocol — `--rerun-tasks` still required until the build-once
+  port lands `outputs.cacheIf { false }`), CI Behavior (current pipeline),
+  Documentation & Graphics Guidelines (Mermaid required). Dropped: cost
+  tracking, TOC maintenance, "Last Updated" dates, volatile status section.
+- **Root `REQUIREMENTS.md` → `doc/REQUIREMENTS.md`** (move; legacy entries
+  untouched, new entries append at the bottom in the sibling commit-based
+  format).
+- **NEW `PROGRESS.md`** — live effort status (frozen after Phase 7).
+- **NEW `doc/DOCUMENTATION_PRINCIPLES.md`** — cloned from the sibling
+  projects, appendix instantiated for MDB-SQL (flat 7-module set; sibling
+  projects are external pinned dependencies, not modules).
+- **NEW `doc/plans/`** — `unify_0_2_0-PLAN.md` + `unify_0_2_0-WIP.md`
+  (decisions D-1…D-4, baseline, phase checklists).
+- **Per module (7):** NEW `AGENTS.md` + `CLAUDE.md` symlink
+  (bridge/server-impl/integration/benchmarks/nosql-bridge/nosql-integration/
+  demos) — module purpose + invariants + test patterns, root-guide reference.
+- **CODE_OVERVIEW → ARCHITECTURE** (5 files: root `doc/` + 4 modules
+  bridge/server-impl/integration/benchmarks): renamed `doc/CODE_OVERVIEW.md`
+  → `doc/ARCHITECTURE.md`; ASCII maps/flows → tables + Mermaid; per-suite
+  test counts dropped (README `Tests` badge is the count home); "Test
+  Coverage Summary" / "Current Statistics" (stale counts) removed from root;
+  "Inconsistencies, Inefficiencies, and Ambiguities" → "Known Limitations
+  and Open Proposals"; cross-references updated.
+- **NEW `doc/` for `mdb-nosql-bridge` + `mdb-nosql-integration`**
+  (ARCHITECTURE.md + REQUIREMENTS.md seeded — the two modules with no doc/
+  tier at all).
+- **`doc/COMPLIANCE.md`** — new "Pinned Spec References" section (D-4):
+  sibling artifact pins (`ssg:mdb`/`ssg:pex`/`ssg:lego-flow-wamp`
+  0.2.0-SNAPSHOT, resolution order, CI sibling-install) + standard references
+  (PG wire v3; SQL dialect surface = PEX dialect grammars with PEX
+  doc/COMPLIANCE.md as the standard's home; NoSQL surface =
+  pex-nosql-dialects, home doc/NOSQL_COMPLIANCE.md). Run-narrative sections
+  ("Test Results (last run)", "Change History") removed — history lives here.
+- **READMEs** — NEW `mdb-sql-benchmarks/README.md` +
+  `mdb-sql-demos/README.md` (the two modules without READMEs); badge block
+  added to the 5 existing module READMEs (count values provisional —
+  refreshed by the fresh full-suite run in Phase 4); root README:
+  CODE_OVERVIEW → ARCHITECTURE link, Module Layout table (7 modules incl.
+  demos, published artifact names corrected, per-suite count removed),
+  Project Structure tree aligned to the current layout.
+
+### Verification
+- Structural check (per doc/DOCUMENTATION_PRINCIPLES.md §6): all 7 modules
+  now carry README.md + AGENTS.md + CLAUDE.md symlink + doc/ARCHITECTURE.md
+  (+ doc/REQUIREMENTS.md for the nosql pair seeded here); root doc tier
+  complete (ARCHITECTURE, COMPLIANCE + spec section, NOSQL_COMPLIANCE,
+  DISTRIBUTED, BENCHMARK_RESULTS, RELEASE_PROCEDURE, REQUIREMENTS,
+  DOCUMENTATION_PRINCIPLES, plans/).
+- No remaining `CODE_OVERVIEW` references in current-state docs (legacy
+  REQUIREMENTS history and the plan/WIP ledgers excepted).
+- Code untouched — no build/test run needed for a docs-only commit.
+
+### REFERENCES (module entries)
+- mdb-sql-bridge/doc/REQUIREMENTS.md — (created in Phase 4 with the test-coverage policy; this structural change is recorded in the root entry)
+- mdb-nosql-bridge/doc/REQUIREMENTS.md — Phase 1 module doc tier entry
+- mdb-nosql-integration/doc/REQUIREMENTS.md — Phase 1 module doc tier entry

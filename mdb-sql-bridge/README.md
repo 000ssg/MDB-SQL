@@ -1,8 +1,13 @@
 # mdb-sql-bridge
 
+![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
+![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
+![Tests 92](https://img.shields.io/badge/tests-92-brightgreen)
+![License MIT](https://img.shields.io/badge/license-MIT-green)
+
 Core bridge module connecting MDB (columnar store) to PEX-SQL (in-memory SQL engine). Provides engine variants for OLTP, OLAP, streaming, and multi-dialect SQL, all backed by MDB storage.
 
-> **Architecture and design details**: [CODE_OVERVIEW.md](doc/CODE_OVERVIEW.md)
+> **Architecture and design details**: [ARCHITECTURE.md](doc/ARCHITECTURE.md)
 
 ---
 

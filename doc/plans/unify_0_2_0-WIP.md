@@ -1,0 +1,83 @@
+# unify_0_2_0 — Working State
+
+**Single source of truth** for the effort planned in [unify_0_2_0-PLAN.md](unify_0_2_0-PLAN.md).
+Decisions and measurements land here first; module docs and
+`doc/REQUIREMENTS.md` are updated in the same commit as each phase.
+
+Status legend: ⬜ open · 🟦 in progress · ✅ done · ⛔ blocked
+
+## Decisions log
+
+| # | Date | Decision | Evidence |
+|---|------|----------|----------|
+| D-1 | 2026-12-30 | Execution order: MDB-SQL LAST (after PEX, MDB, RWAMP) — its interop cells run against the upgraded sibling `unify_0_2_0` artifacts (all 0.2.0-SNAPSHOT). | owner directive; pom.xml sibling pins |
+| D-2 | 2026-12-30 | Interop: formalize existing `InteroperabilityTest` (PEX↔MDB↔MDB-SQL, in `mdb-sql-bridge` tests) into an opt-in `interop-tests` module + dedicated CI job (`run-interop`). No Docker — the reference implementations are the sibling projects (installed from `master` in CI). | cleanup-1 commit be4c8c4; CI sibling-install steps |
+| D-3 | 2026-12-30 | Coverage: Maven-only jacoco profile (no check) + report-only CI gate → replace with Gradle `coverageFloors` + `jacocoCoverageGate` (80 % default, ratcheted baselines; benchmarks/demos/integration out of scope). | ci.yml coverage-gate; pom.xml jacoco-coverage profile |
+| D-4 | 2026-12-30 | Spec pinning: sibling artifact pins (mdb/pex/lego-flow 0.2.0-SNAPSHOT) + per-dialect standard references recorded in `doc/COMPLIANCE.md` (single home). | pom.xml properties |
+
+## Baseline (measured)
+
+| Metric | Value | Source |
+|--------|-------|--------|
+| Modules | 7 (bridge, server-impl, integration, benchmarks, nosql-bridge, nosql-integration, demos) | settings.gradle.kts, pom.xml @ 36d5ce9 |
+| Version | 0.2.0-SNAPSHOT (pom + siblings same) | pom.xml |
+| Sibling pins | mdb 0.2.0-SNAPSHOT, pex 0.2.0-SNAPSHOT, lego-flow 0.2.0-SNAPSHOT | pom.xml properties |
+| Interop | `InteroperabilityTest` in mdb-sql-bridge (normal build) | cleanup-1 be4c8c4 |
+| Coverage floors | none (report-only gate) | ci.yml, pom.xml |
+| Test counts | no badge home | README.md |
+
+## Phase checklists
+
+### Phase 1 — Structure & docs (done 2026-12-31)
+- [x] clone `doc/DOCUMENTATION_PRINCIPLES.md` (appendix instantiated for MDB-SQL)
+- [x] root `REQUIREMENTS.md` → `doc/REQUIREMENTS.md` (legacy entries untouched; new entries append at the bottom)
+- [x] `PROGRESS.md`
+- [x] root AGENTS.md extended — full rewrite to the sibling-project guide shape (doc scoping, module structure, build consistency incl. sibling artifact pins + artifactId overrides, coverage policy, CI policy, verification checklist); cost tracking / TOC maintenance / date stamps dropped
+- [x] per module (7): `AGENTS.md` + `CLAUDE.md` symlink
+- [x] `doc/` for nosql-bridge, nosql-integration (ARCHITECTURE + REQUIREMENTS seeded)
+- [x] CODE_OVERVIEW → ARCHITECTURE conversion (4 modules + root `doc/`; ASCII → tables/Mermaid, per-suite counts dropped)
+- [x] `doc/COMPLIANCE.md`: sibling-pin + dialect-standard spec section (D-4); run-narrative sections removed
+- [x] READMEs: benchmarks, demos; badge block in all 7 (count values provisional — fixed in Phase 4)
+- [x] commit + REQUIREMENTS entry
+
+### Phase 2 — Build & deps
+- [ ] `mdbSqlVersion=0.2.0-SNAPSHOT` in gradle.properties; root build uses it
+- [ ] reactor consistency (7 modules, both reactors)
+- [ ] sibling resolution verified against upgraded PEX/MDB local publishes
+- [ ] commit + REQUIREMENTS entry
+
+### Phase 3 — Coverage policy
+- [ ] `coverageFloors` + `jacocoCoverageGate` (80 % default, ratcheted baselines; benchmarks/demos/integration out of scope)
+- [ ] baseline measured (fresh run) → table below
+- [ ] pin tests for timing-flipping branches (server-impl session/wire paths)
+- [ ] commit + REQUIREMENTS entry
+
+Baseline table (fill in Phase 3):
+
+| module | line % | floor |
+|--------|--------|-------|
+
+### Phase 4 — Testing
+- [ ] fresh full suite: Maven + Gradle (siblings from local Maven)
+- [ ] latch-based audit
+- [ ] badges = fresh counts
+- [ ] per-module test-coverage policy in doc/REQUIREMENTS.md
+- [ ] commit + REQUIREMENTS entry
+
+### Phase 5 — Interop
+- [ ] `interop-tests/` module (opt-in, not in normal build; pom + Gradle mirror)
+- [ ] move InteroperabilityTest cells (bridge round-trips, dialect coverage, server-impl wire) — in-build smoke cell decision in WIP.md
+- [ ] expand cells where reasonable (per-dialect SQL through the bridge)
+- [ ] `doc/ci-groups.md` + `doc/COMPATIBILITY.md` (doc sync rule)
+- [ ] local run against upgraded PEX/MDB, results in WIP.md
+- [ ] commit + REQUIREMENTS entry
+
+### Phase 6 — CI
+- [ ] ci.yml re-shape (label policy; real coverage-gate job; interop job on `run-interop` with sibling-install steps)
+- [ ] release.yml / publish-hotfix.yml verified current
+- [ ] commit + REQUIREMENTS entry
+
+### Phase 7 — Final verification
+- [ ] checklist (both builds green, gate passes, interop green, docs verified per DOCUMENTATION_PRINCIPLES §6)
+- [ ] PROGRESS.md closed-out summary
+- [ ] WIP.md frozen

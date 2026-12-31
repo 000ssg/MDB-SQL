@@ -8,7 +8,7 @@
 
 MDB-SQL is a multi-module Java project that bridges **MDB** (a columnar Java/C++ database engine) with **PEX-SQL** (an in-memory SQL engine with dialects and OLAP support). It enables **PostgreSQL wire-protocol SQL access** to MDB-backed data, with support for OLTP, OLAP, streaming, and multi-dialect SQL. Both **Maven** and **Gradle** build systems are supported.
 
-> **Architecture and design details**: [CODE_OVERVIEW.md](doc/CODE_OVERVIEW.md)
+> **Architecture and design details**: [doc/ARCHITECTURE.md](doc/ARCHITECTURE.md)
 
 ---
 
@@ -161,10 +161,11 @@ flowchart LR
 |--------|----------|-------------|
 | **mdb-sql-bridge** | `ssg:mdb-sql-project-bridge` | Core bridge: TrackingTable, MdbBackedSchema, engine factory, type conversions, DDL bridge |
 | **mdb-sql-server-impl** | `ssg:mdb-sql-project-server` | PostgreSQL wire protocol v3 TCP server, per-connection session handler, type mapper |
-| **mdb-sql-integration** | `ssg:mdb-sql-integration` | Integration tests: DDL/DML, SELECT, OLAP, multi-dialect |
-| **mdb-sql-benchmarks** | `ssg:mdb-sql-benchmarks` | JFR-based benchmarks: engine variants, dialect comparison, query complexity ladder |
-| **mdb-nosql-bridge** | `ssg:mdb-nosql-bridge` | MDB-backed NoSQL engine: TrackingNoSqlCollection, MdbNoSqlDatabase, MdbCollectionSerializer, SimpleJson serializer |
-| **mdb-nosql-integration** | `ssg:mdb-nosql-integration` | NoSQL integration tests: MongoDB, Cassandra, persistence, compliance (114 tests) |
+| **mdb-sql-integration** | `ssg:mdb-sql-project-integration` | Integration tests: DDL/DML, SELECT, OLAP, multi-dialect |
+| **mdb-sql-benchmarks** | (not published) | JFR-based benchmarks: engine variants, dialect comparison, query complexity ladder |
+| **mdb-nosql-bridge** | `ssg:mdb-nosql-project-bridge` | MDB-backed NoSQL engine: TrackingNoSqlCollection, MdbNoSqlDatabase, MdbCollectionSerializer, SimpleJson serializer |
+| **mdb-nosql-integration** | `ssg:mdb-nosql-project-integration` | NoSQL integration tests: MongoDB, Cassandra, persistence, compliance |
+| **mdb-sql-demos** | (not published; Gradle reactor only) | Usage examples and scenario demonstrations (`DemoRunner`) |
 
 ---
 
@@ -621,68 +622,33 @@ All integration tests use `InMemoryFragmentStore` for volatile MDB storage — n
 
 ```
 MDB-SQL/
-  pom.xml                      ← Maven root
-  build.gradle.kts             ← Gradle root
-  settings.gradle.kts          ← Gradle module declarations
-  gradle.properties            ← Gradle version pins
-  gradlew                      ← Gradle wrapper script
-  gradle/wrapper/
-    gradle-wrapper.jar
-    gradle-wrapper.properties
-  .gitignore
-  README.md
-  REQUIREMENTS.md
-  doc/COMPLIANCE.md
-  CLAUDE.md
+  pom.xml                      Maven root (6 modules; mdb-sql-demos is Gradle-only)
+  build.gradle.kts             Gradle root (7 modules)
+  settings.gradle.kts          Gradle module declarations
+  gradle.properties            version pins (siblings, JUnit, AssertJ, SLF4J)
+  gradlew                      Gradle wrapper
+  AGENTS.md / CLAUDE.md        development guide (symlink)
+  PROGRESS.md                  live effort status (unify_0_2_0)
   doc/
-    MDB_SQL.plan
-    DISTRIBUTED.md
-  costs/
-    BUILD_COST_REPORT.md
-  mdb-sql-bridge/
-    pom.xml
-    build.gradle.kts
-    README.md
-    src/main/java/ssg/mdb/sql/bridge/
-      TrackingTable.java
-      MdbBackedSchema.java
-      MdbSqlDatabase.java
-      MdbDialectDatabase.java
-      OlapMdbDatabase.java
-      StreamingMdbDatabase.java
-      MdbEngineSet.java
-      DialectEngineFactory.java
-      SqlTypeConversions.java
-      MdbSchemaAdapter.java
-      MdbDdlBridge.java
-      MdbPredicateTranslator.java
-      SqlTransaction.java
-      DistributedSqlNode.java
-      DistributedSqlTransactionManager.java
-      TxAwareRemoteFragmentStore.java
-      AutoMaterializingFragmentStore.java
-      RemoteTransactionManager.java
-      RemoteAutoCommitRowStore.java
-  mdb-sql-server-impl/
-    pom.xml
-    build.gradle.kts
-    README.md
-    src/main/java/ssg/mdb/sql/server/
-      MdbSqlServer.java
-      PgWireSession.java
-      MdbSqlServerConfig.java
-      PgTypeMapper.java
-  mdb-sql-integration/
-    pom.xml
-    build.gradle.kts
-    README.md
-    src/test/java/ssg/mdb/sql/integration/
-      IntegrationTestBase.java
-      DdlDmlBasicTest.java
-      SelectQueryTest.java
-      OlapTest.java
-      DialectTest.java
+    ARCHITECTURE.md            project architecture (module split + design decisions)
+    COMPLIANCE.md              SQL dialect compliance matrix + pinned spec references
+    NOSQL_COMPLIANCE.md        NoSQL dialect compliance matrix
+    DISTRIBUTED.md             distributed architecture guide
+    BENCHMARK_RESULTS.md       benchmark measurements and analysis
+    RELEASE_PROCEDURE.md       release procedure
+    REQUIREMENTS.md            append-only requirements history
+    DOCUMENTATION_PRINCIPLES.md  documentation tiering/ownership rule set
+    plans/                     effort plans + WIP ledgers
+  <module>/                    every leaf module:
+    README.md                  overview + badges (Tests badge = count home)
+    AGENTS.md / CLAUDE.md      module notes (symlink)
+    pom.xml / build.gradle.kts dual-reactor build (demos: Gradle only)
+    doc/ARCHITECTURE.md        module architecture
+    doc/REQUIREMENTS.md        append-only module history
+    src/
 ```
+
+The per-module class maps live in each module's `doc/ARCHITECTURE.md`.
 
 ---
 

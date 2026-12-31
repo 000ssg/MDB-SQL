@@ -1,8 +1,13 @@
 # mdb-sql-integration
 
+![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
+![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
+![Tests 153](https://img.shields.io/badge/tests-153-brightgreen)
+![License MIT](https://img.shields.io/badge/license-MIT-green)
+
 Integration tests for MDB-SQL. Tests exercise the full stack from SQL text through the bridge engine to MDB storage and back.
 
-> **Test inventory and design details**: [CODE_OVERVIEW.md](doc/CODE_OVERVIEW.md)
+> **Test inventory and design details**: [ARCHITECTURE.md](doc/ARCHITECTURE.md)
 
 ---
 

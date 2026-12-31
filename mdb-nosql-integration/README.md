@@ -1,5 +1,10 @@
 # mdb-nosql-integration
 
+![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
+![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
+![Tests 114](https://img.shields.io/badge/tests-114-brightgreen)
+![License MIT](https://img.shields.io/badge/license-MIT-green)
+
 Integration test suite for the `mdb-nosql-bridge` module. Tests verify end-to-end
 behavior of MongoDB and Cassandra dialect databases backed by MDB fragment storage.
 

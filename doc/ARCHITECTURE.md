@@ -1,12 +1,12 @@
-# MDB-SQL — Code Overview
+# MDB-SQL — Architecture
 
-> See also the per-module overviews:
-> - [mdb-sql-bridge/CODE_OVERVIEW.md](mdb-sql-bridge/CODE_OVERVIEW.md)
-> - [mdb-sql-server-impl/CODE_OVERVIEW.md](mdb-sql-server-impl/CODE_OVERVIEW.md)
-> - [mdb-sql-integration/CODE_OVERVIEW.md](mdb-sql-integration/CODE_OVERVIEW.md)
-> - [mdb-sql-benchmarks/CODE_OVERVIEW.md](mdb-sql-benchmarks/CODE_OVERVIEW.md)
-
----
+> Per-module architecture:
+> - [mdb-sql-bridge/doc/ARCHITECTURE.md](mdb-sql-bridge/doc/ARCHITECTURE.md)
+> - [mdb-sql-server-impl/doc/ARCHITECTURE.md](mdb-sql-server-impl/doc/ARCHITECTURE.md)
+> - [mdb-sql-integration/doc/ARCHITECTURE.md](mdb-sql-integration/doc/ARCHITECTURE.md)
+> - [mdb-sql-benchmarks/doc/ARCHITECTURE.md](mdb-sql-benchmarks/doc/ARCHITECTURE.md)
+> - [mdb-nosql-bridge/doc/ARCHITECTURE.md](mdb-nosql-bridge/doc/ARCHITECTURE.md)
+> - [mdb-nosql-integration/doc/ARCHITECTURE.md](mdb-nosql-integration/doc/ARCHITECTURE.md)
 
 ## Project Goals
 
@@ -21,34 +21,37 @@ Primary objectives:
 6. Distributed MDB clusters — master/remote topology with delta propagation.
 7. Pluggable networking (default `BlockingTransport`, optional `LegoFlowTransport`).
 
----
-
 ## Module Layout
 
-```
-MDB-SQL/
-├── pom.xml                  ← parent POM; manages versions for all deps
-├── mdb-sql-bridge/          ← core bridge: TrackingTable, schema, engine variants
-├── mdb-sql-server-impl/   ← PG wire v3 TCP server + NetworkTransport abstraction
-├── mdb-sql-integration/     ← end-to-end integration tests
-├── mdb-sql-benchmarks/      ← JFR-based performance benchmarks
-├── doc/                     ← architecture docs + benchmark results
-├── costs/                   ← build cost tracking
-├── REQUIREMENTS.md          ← full history of every commit's requirements & decisions
-└── AGENTS.md                ← development guide for Claude sessions
-```
+| Module | Role |
+|--------|------|
+| `mdb-sql-bridge` | Core bridge: `TrackingTable`, schema, engine variants. No networking code |
+| `mdb-sql-server-impl` | PG wire v3 TCP server + `NetworkTransport` abstraction. No SQL logic |
+| `mdb-sql-integration` | End-to-end integration tests (no production code) |
+| `mdb-sql-benchmarks` | JFR-based performance benchmarks (surefire `*Benchmark` tests) |
+| `mdb-nosql-bridge` | MDB-backed NoSQL engine — mirrors pex-nosql onto MDB storage |
+| `mdb-nosql-integration` | NoSQL integration tests (no production code) |
+| `mdb-sql-demos` | Usage examples and scenario demonstrations (Gradle reactor only; excluded from publishing) |
 
 Dependency flow (all `compile` scope unless noted):
 
+```mermaid
+graph LR
+    bench[mdb-sql-benchmarks]
+    integ[mdb-sql-integration]
+    srv[mdb-sql-server-impl]
+    br[mdb-sql-bridge]
+    nsq[mdb-nosql-bridge]
+    demos[mdb-sql-demos]
+    bench -- test --> integ
+    integ --> br
+    integ --> srv
+    srv --> br
+    nsq -- pex-nosql --> br
+    demos --> br
+    demos --> srv
+    demos --> nsq
 ```
-mdb-sql-benchmarks
-  └── mdb-sql-integration (test scope)
-         ├── mdb-sql-bridge
-         └── mdb-sql-server-impl
-               └── mdb-sql-bridge
-```
-
----
 
 ## Component Split and Rationale
 
@@ -57,8 +60,6 @@ mdb-sql-benchmarks
 **Role**: Everything between MDB storage APIs and PEX-SQL's in-memory model. Contains no networking code.
 
 **Why separate?** MDB and PEX-SQL are independent libraries. The bridge must not bleed networking or wire-protocol knowledge into the SQL execution layer, nor expose MDB internals to the test layer.
-
-Key components and their decomposition rationale:
 
 | Component | Responsibility | Design Choice |
 |-----------|---------------|---------------|
@@ -72,11 +73,11 @@ Key components and their decomposition rationale:
 | `SqlTypeConversions` | Centralised PEX↔MDB value conversions | Single class for all type mapping prevents scattered `instanceof` checks across the codebase. |
 | `MdbSchemaAdapter` | PEX `Column` ↔ MDB `ColumnDescriptor` conversion | Separate from `SqlTypeConversions` because it deals with metadata (column definitions) not data values. |
 | `MdbDdlBridge` | DDL notification relay from external MDB clients | Implements `SchemaChangeListener`; keeps PEX schema in sync when MDB schema is changed outside SQL. |
-| `MdbPredicateTranslator` | WHERE predicate → MDB `FragmentSearchRequest` | Exists for predicate push-down (not yet wired into query path; see Inconsistencies section). |
+| `MdbPredicateTranslator` | WHERE predicate → MDB `FragmentSearchRequest` | Exists for predicate push-down (not yet wired into query path; see Known Limitations). |
 | `SqlTransaction` | Unified commit/rollback across MDB and PEX transaction managers | PEX commits first (applies in-memory change-log), then MDB commits (flushes fragments). Rollback is reversed. |
 | Distributed classes | `DistributedSqlNode`, `TxAwareRemoteFragmentStore`, `AutoMaterializingFragmentStore`, `RemoteTransactionManager`, `RemoteAutoCommitRowStore`, `DistributedSqlTransactionManager` | Distributed support is isolated in a group of classes; standalone mode does not instantiate any of them. |
 
-### mdb-sql-server
+### mdb-sql-server-impl
 
 **Role**: PostgreSQL wire protocol v3 TCP server. Translates network bytes into SQL strings and delegates to bridge classes. Contains no SQL logic.
 
@@ -92,15 +93,9 @@ Key components and their decomposition rationale:
 | `PgTypeMapper` | MDB `ColumnType` → PG OID; value serialization for wire format |
 | `MdbSqlServerConfig` | Immutable config with builder pattern |
 
-### mdb-sql-integration
+### mdb-sql-nosql-bridge
 
-**Role**: End-to-end verification tests. No production code. All tests use `InMemoryFragmentStore` (no disk I/O).
-
-### mdb-sql-benchmarks
-
-**Role**: JFR-based performance benchmarks run as `*Benchmark` surefire tests. Measure throughput, heap, GC, and CPU across engine variants and query complexities.
-
----
+**Role**: The NoSQL counterpart of the SQL bridge — mirrors pex-nosql (document store with MongoDB and Cassandra dialects) onto MDB fragment storage. `TrackingNoSqlCollection` tracks modified document `_id`s for partial-fragment analysis (mirrors `TrackingTable`); `MdbCollectionSerializer` serializes `List<Document>` to/from binary fragments; `SimpleJson` is the dependency-free JSON parser/serializer. `NoSqlDialectFactory` is the public API (mirrors `DialectEngineFactory`).
 
 ## Key Design Decisions (with Rationale)
 
@@ -142,11 +137,9 @@ Enforced in `MdbSqlDatabase.execute()` before dispatching. Rationale: a permanen
 
 `FileFragmentStore.commitDelta` creates a snapshot but does NOT update `_live`. SQL reads use snapshot `""` (live). The `AutoMaterializingFragmentStore` override calls `materializeSnapshot(mergedSnapshot, "")` after each commit, so remote-pushed data is immediately visible on master.
 
----
+## Known Limitations and Open Proposals
 
-## Inconsistencies, Inefficiencies, and Ambiguities Found
-
-### 1. `MdbPredicateTranslator` is not wired into the query path (known future work)
+### 1. `MdbPredicateTranslator` is not wired into the query path
 
 The class exists and is correct but is never called during a SELECT. WHERE filtering is done entirely in PEX memory. This means MDB's columnar index capabilities are unused. **Proposal**: Wire `MdbPredicateTranslator` into `MdbBackedSchema.getTable()` or a new `MdbBackedSchema.getRows(predicate)` method so that the PEX executor can request pre-filtered rows from MDB.
 
@@ -170,50 +163,22 @@ PEX-SQL and MDB do not enforce `UNIQUE` or `PRIMARY KEY` constraints at the stor
 
 `batchParams` is a `List<Object[]>` that grows until `Sync`. For very large batches over a slow network, this increases memory pressure on the server side. **Proposal**: Stream parameters through a blocking queue or bounded buffer to allow streaming consumption even before Sync arrives.
 
-### 7. `FLOAT` type missing from `toPexValue`
+### 7. `MdbDdlBridge` is instantiated but not registered in the standard path
 
-`SqlTypeConversions.toPexValue` handles `FLOAT` returning a `float`, but `SqlDataType` is not listed in the `switch` coverage of all integration test paths. Let me verify: the switch covers `FLOAT` returning `n.floatValue()`. This appears correct.
+`MdbDdlBridge` implements `SchemaChangeListener` but there is no code in `DialectEngineFactory` or `MdbSqlDatabase` that registers it with an MDB `SchemaChangePublisher`. It exists as infrastructure for external DDL notifications but is currently dead code in the standard path. **Proposal**: Either register it or remove it from `DialectEngineFactory`; document clearly that it is for external MDB DDL notifications only.
 
-### 8. `MdbDdlBridge` is instantiated but not registered with a `SchemaChangePublisher` in the standard path
+### 8. `MdbSqlServerConfig` passes `null` for `txManager` in the standard path
 
-`MdbDdlBridge` implements `SchemaChangeListener` but there is no code in `DialectEngineFactory` or `MdbSqlDatabase` that registers it with an MDB `SchemaChangePublisher`. It exists as infrastructure for external DDL notifications but is currently dead code in the standard path. **Proposal**: Either register it or remove it from `DialectEngineFactory`; document clearly in `AGENTS.md` that it is for external MDB DDL notifications only.
+The `DialectEngineFactory.oltp()` convenience overloads accept `null` for `TransactionManager`. When `null`, `MdbSqlDatabase.beginTransaction()` throws `NullPointerException`. The `PgWireSession` handles `BEGIN`/`COMMIT`/`ROLLBACK` in a try-catch and logs failures, so this is silently swallowed in the server. **Proposal**: Provide a no-op or `TransactionManagerImpl`-backed default in `MdbSqlServerConfig` when no `txManager` is supplied.
 
-### 9. `MdbSqlServerConfig` passes `null` for `txManager` in integration tests
+### 9. No TLS, no prepared-statement cache
 
-All integration tests and the `DialectEngineFactory.oltp()` convenience overloads accept `null` for `TransactionManager`. When `null`, `MdbSqlDatabase.beginTransaction()` throws `NullPointerException`. The `PgWireSession` handles `BEGIN`/`COMMIT`/`ROLLBACK` in a try-catch and logs failures, so this is silently swallowed in the server. **Proposal**: Provide a no-op or `TransactionManagerImpl`-backed default in `MdbSqlServerConfig` when no `txManager` is supplied.
-
----
-
-## Test Coverage Summary
-
-| Module | Test Classes | Tests | Coverage |
-|--------|-------------|-------|---------|
-| mdb-sql-bridge (unit) | `SqlTypeConversionsTest`, `MdbSchemaAdapterTest`, `TrackingTableTest`, `DialectEngineFactoryTest`, `SqlTransactionTest` | 92 | Type conversions, schema adapter, hash index, engine factory, transactions |
-| mdb-sql-server-impl (unit) | `PgTypeMapperTest` | 33 | OID mapping, value formatting/parsing |
-| mdb-sql-integration | `DdlDmlBasicTest`, `SelectQueryTest`, `OlapTest`, `DialectTest`, `NetworkTransportTest`, `PgWireProtocolTest`, `TemporaryNamespaceTest`, `BatchInsertTest`, `DefaultValueTest`, `DistributedSqlTest`, `SqlDialectComplianceTest`, `PartialFragmentTest` | 153 | End-to-end: all engine variants, both transports, temp tables, batch insert, ON CONFLICT, distributed, dialect compliance, partial fragments |
-| mdb-sql-benchmarks | `BatchInsertBenchmark`, `DialectBenchmark`, `EngineVariantBenchmark`, `QueryComplexityBenchmark`, `TempTableBenchmark`, `PartialFragmentBenchmark` | 17 | Performance across all major query types, engine variants, partial fragments |
-| mdb-nosql-integration | `MongoDbIntegrationTest`, `CassandraIntegrationTest`, `NoSqlDialectComplianceTest`, `NoSqlPersistenceTest`, `NoSqlBenchmarkIntegrationTest` | 114 | MongoDB/Cassandra CRUD, query operators, compliance, persistence, benchmark |
-| **Total** | | **329** | |
-
----
-
-## Current Statistics
-
-| Metric | Value |
-|--------|-------|
-| Total tests | 281 (92 unit bridge + 33 unit server + 62 SQL integration + 13 benchmark + 114 NoSQL integration) |
-| Total source files | 25 bridge + 8 server + 12 integration + 7 benchmark + 5 NoSQL bridge + 1 NoSQL integration base = 58 Java files |
-| Total lines of code | ~10,800 |
-| Modules | 6 (SQL bridge, server, integration, benchmarks, NoSQL bridge, NoSQL integration) |
-| Java version | 25 |
-| Build system | Maven 3.9+ / Gradle 9.6+ |
-
----
+The PG wire protocol is plaintext (unsuitable for production without a TLS terminator); simple queries re-parse SQL on every statement (extended-query mode caches only the template).
 
 ## Related Documents
 
-- [`REQUIREMENTS.md`](REQUIREMENTS.md) — full commit history with original requests, design decisions, and test coverage per commit
-- [`AGENTS.md`](AGENTS.md) — development guide, conventions, and workflow
-- [`doc/DISTRIBUTED.md`](doc/DISTRIBUTED.md) — distributed architecture guide
-- [`doc/BENCHMARK_RESULTS.md`](doc/BENCHMARK_RESULTS.md) — benchmark measurements and analysis
-- [`costs/BUILD_COST_REPORT.md`](costs/BUILD_COST_REPORT.md) — build cost tracking
+- [`doc/REQUIREMENTS.md`](REQUIREMENTS.md) — full commit history with requirements and design decisions per commit
+- [`doc/DISTRIBUTED.md`](DISTRIBUTED.md) — distributed architecture guide
+- [`doc/BENCHMARK_RESULTS.md`](BENCHMARK_RESULTS.md) — benchmark measurements and analysis
+- [`doc/COMPLIANCE.md`](COMPLIANCE.md) — SQL dialect compliance matrix + pinned spec references
+- [`doc/NOSQL_COMPLIANCE.md`](NOSQL_COMPLIANCE.md) — NoSQL dialect compliance matrix
