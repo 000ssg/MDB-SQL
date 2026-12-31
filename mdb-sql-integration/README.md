@@ -21,17 +21,15 @@ This module contains integration tests that verify the MDB-SQL bridge works end-
 
 ### IntegrationTestBase
 
-Base class for all integration tests. Sets up a `DialectEngineFactory` backed by an `InMemoryMdbNamespace` before each test and tears it down after. Provides helper methods for common setup patterns.
+Base class for all integration tests. Sets up a per-test `MdbDialectDatabase` (POSTGRESQL) via `DialectEngineFactory.oltp` over an `InMemoryFragmentStore` + `FileTableDescriptorStore` (per-test temp dir) before each test, and closes it after. Provides `execute` / `executeUpdate` helpers that assert `Result` success, and `dialectFor(DialectType)` for other dialects.
 
 ```java
 class MyTest extends IntegrationTestBase {
     @Test
     void testSomething() {
-        // factory, namespace are available from IntegrationTestBase
-        try (var db = factory.createOltpEngine()) {
-            db.execute("CREATE TABLE t (id INT)");
-            // ...
-        }
+        // fragmentStore, descriptorStore, dialectDb are available from IntegrationTestBase
+        executeUpdate("CREATE TABLE t (id INT)");
+        // ...
     }
 }
 ```
@@ -83,7 +81,7 @@ mvn test
 ## Test Infrastructure
 
 - **InMemoryFragmentStore** — volatile MDB fragment storage, no disk I/O
-- **InMemoryMdbNamespace** — in-memory MDB namespace for schema + data
+- **FileTableDescriptorStore** — JSON-backed `TableDescriptor` persistence in a per-test temp dir
 - **JUnit 5** — test framework (`@Test`, `@BeforeEach`, `@AfterEach`)
 - **AssertJ** — fluent assertions (`assertThat(...)`)
 
@@ -92,7 +90,7 @@ mvn test
 ## Adding New Tests
 
 1. Extend `IntegrationTestBase`
-2. Use `factory.create*Engine()` to get the engine under test
+2. Use the per-test `dialectDb` (`MdbDialectDatabase`) — or `dialectFor(DialectType)` / `dialectDb.mdbDatabase()` for other dialects / engines
 3. Write SQL against the engine
 4. Assert results using AssertJ
 5. Add the test class name and count to `REQUIREMENTS.md` + `README.md` at root level
@@ -103,17 +101,15 @@ class NewFeatureTest extends IntegrationTestBase {
     @Test
     void testNewFeature() {
         // Given
-        try (var db = factory.createOltpEngine()) {
-            db.execute("CREATE TABLE t (id INT, val VARCHAR(50))");
-            db.execute("INSERT INTO t VALUES (1, 'hello')");
+        executeUpdate("CREATE TABLE t (id INT, val VARCHAR(50))");
+        executeUpdate("INSERT INTO t VALUES (1, 'hello')");
 
-            // When
-            var result = db.execute("SELECT * FROM t WHERE id = 1");
+        // When
+        var result = execute("SELECT * FROM t WHERE id = 1");
 
-            // Then
-            assertThat(result.isSuccess()).isTrue();
-            // ... more assertions
-        }
+        // Then
+        assertThat(result).isNotNull();
+        // ... more assertions
     }
 }
 ```

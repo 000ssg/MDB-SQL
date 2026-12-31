@@ -42,3 +42,11 @@ and [doc/ARCHITECTURE.md](ARCHITECTURE.md).
   (45.11 % → 44.3 %) — the LINE floor was re-ratcheted 45 → 40 (next lower
   5 % step; structural re-calibration, recorded in
   doc/plans/coverage/WIP_COVERAGE.md floor history).
+
+## Commit: unify_0_2_0 Phase 7 — final verification: README sample fixes (2027-01-01)
+
+### Changes
+- The module README's `DialectEngineFactory` sample was pre-rewrite (an
+  instantiated factory with `factory.create*Engine()`); replaced with the
+  real static API (`oltp` / `olap` / `streaming` / `mixed` over the storage
+  primitives).

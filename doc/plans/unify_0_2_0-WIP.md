@@ -88,7 +88,21 @@ Baseline table (measured 2026-12-31):
 - [x] local verification: build-job invocations (`classes testClasses primeJacocoAgent -PenableCoverage=true` → 8/8 modules primed; `resolveTestRuntime` → 8/8) + warm `clean test` run (compiles FROM-CACHE, test tasks executed live, 0 `:test FROM-CACHE`, interop SKIPPED)
 - [x] commit + REQUIREMENTS entry
 
-### Phase 7 — Final verification
-- [ ] checklist (both builds green, gate passes, interop green, docs verified per DOCUMENTATION_PRINCIPLES §6)
-- [ ] PROGRESS.md closed-out summary
-- [ ] WIP.md frozen
+### Phase 7 — Final verification (done 2027-01-01)
+- [x] both builds green — `mvn clean test` 411/0/0; `./gradlew clean test` 411/0/0
+- [x] gate passes — `./gradlew test -PenableCoverage=true jacocoTestReport jacocoCoverageGate`: bridge 44.3 % ≥ 40, server-impl 6.3 % ≥ 5, aggregate 29.7 % ≥ 25 → `coverage-gate: PASS`
+- [x] interop green — `:mdb-sql-interop-tests:test -PskipInteropTests=false` 18/18
+- [x] docs verified per DOCUMENTATION_PRINCIPLES §6 — structural pass (backticked identifiers + code samples vs source) found ONE stale pre-rewrite identifier `InMemoryMdbNamespace` (no such class) plus the pre-rewrite `factory.create*Engine()` builder-API samples and the stale `MdbSqlServerConfig` field table (old `namespace`/`engineType`/`maxConnections`/`queryTimeoutMs`) + `JDK 24` (toolchain is 25). Fixed AND recorded in the module REQUIREMENTS docs (a doc fix is a change like any other):
+  - root `README.md` — Usage samples (OLTP/OLAP/multi-dialect/mixed) → static `DialectEngineFactory.oltp/olap/streaming/mixed`; Configuration Reference table + builder sample → the real `MdbSqlServerConfig` fields; `JDK 24` → `JDK 25`
+  - `mdb-sql-integration/README.md` — `IntegrationTestBase` prose + samples → per-test `dialectDb`/`execute`/`executeUpdate`/`dialectFor`; Test Infrastructure `InMemoryMdbNamespace` → `FileTableDescriptorStore`; "Adding New Tests" sample
+  - `mdb-sql-bridge/README.md` — `DialectEngineFactory` sample → static factory over storage primitives
+  - numerical pass (badges = fresh run) + semantic pass (conventions vs code) re-confirmed clean post-fix
+- [x] PROGRESS.md closed-out summary
+- [x] WIP.md frozen (this ledger)
+
+### FROZEN (2027-01-01)
+
+All seven phases complete and verified. This WIP ledger is frozen: further
+unify_0_2_0 work (e.g. the coverage climb targets) belongs to the coverage
+ledger [coverage/WIP_COVERAGE.md](coverage/WIP_COVERAGE.md), not here. The
+commit-based history lives in `doc/REQUIREMENTS.md`.

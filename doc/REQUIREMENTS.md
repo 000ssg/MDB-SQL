@@ -1208,3 +1208,25 @@ This document must be updated with every commit. See `AGENTS.md` for the full up
 - `python3 -c "yaml.safe_load(...)"` on all three workflows — parse
   clean; ci.yml carries the six jobs (build, test, test-macos,
   test-windows, coverage-gate, interoperability-tests).
+
+## Commit: unify_0_2_0 — Phase 7 (final verification + close-out) (2027-01-01)
+
+### Verification (DOCUMENTATION_PRINCIPLES §6 + Final Verification Protocol)
+- **Maven** — `mvn clean test`: BUILD SUCCESS, 411 / 0 / 0.
+- **Gradle** — `./gradlew clean test -PenableCoverage=true jacocoTestReport jacocoCoverageGate`: BUILD SUCCESSFUL — bridge 44.3 % (floor 40), server-impl 6.3 % (floor 5), aggregate 29.7 % (floor 25), `coverage-gate: PASS` (skips: mdb-nosql-bridge "no in-module tests"; mdb-nosql-integration / mdb-sql-integration / mdb-sql-interop-tests "test-only module").
+- **Interop** — `:mdb-sql-interop-tests:test -PskipInteropTests=false`: 18 / 18.
+- **Docs — structural pass** (backticked identifiers AND code samples across the current-state docs checked against the source): the docs still carried the PRE-REWRITE bridge API in three places — `InMemoryMdbNamespace` (no such class exists; storage is `FragmentStore` + `TableDescriptorStore`), the `factory.create*Engine()` builder-style API (the real API is the static `DialectEngineFactory.oltp/olap/streaming/mixed`), a stale `MdbSqlServerConfig` field table (`namespace`/`engineType`/`maxConnections`/`queryTimeoutMs` — the real builder: `defaultDialect`/`olapEnabled`/`streamingEnabled`/`defaultNamespace`/`fragmentStore`/`descriptorStore`/`txManager`/`basePath`/`clusterConfig`), and a `JDK 24` prerequisite (toolchain is 25). Each stale finding is fixed AND recorded (a doc fix is a change like any other):
+  - root `README.md` — Usage samples (OLTP/OLAP/multi-dialect/mixed) rewritten to the static factory API; Configuration Reference table + builder sample rewritten to the real fields; NoSQL sample imports completed (`NoSqlDialect`); `JDK 24` → `JDK 25`.
+  - `mdb-sql-integration/README.md` — `IntegrationTestBase` prose + sample (per-test `dialectDb`, `execute`/`executeUpdate`, `dialectFor`), Test Infrastructure (`FileTableDescriptorStore` replaces the stale `InMemoryMdbNamespace` entry), "Adding New Tests" sample.
+  - `mdb-sql-bridge/README.md` — `DialectEngineFactory` sample rewritten to the static factory over storage primitives.
+  - A repo-wide markdown sweep for the stale identifiers came back clean; the NoSQL samples were verified current against `NoSqlDialectFactory` + the PEX dialect API (`getMongoCollection`, `connect`, `commitAll`, `loadCollection` all exist).
+- Numerical pass (badges = fresh run counts) and semantic pass (conventions vs code) re-confirmed clean post-fix.
+
+### Close-out
+- `doc/plans/unify_0_2_0-WIP.md` FROZEN (Phases 1–7 complete; later coverage work tracks in doc/plans/coverage/WIP_COVERAGE.md).
+- `PROGRESS.md` closed-out summary appended; the file is frozen with the ledger.
+- Merge-order reminder for the eventual manual merge: the sibling unify_0_2_0 branches (PEX/MDB/RWAMP) must land on their `master` BEFORE MDB-SQL merges — MDB-SQL's CI installs the siblings from `master` (D-6).
+
+### Submodule references
+- mdb-sql-bridge/doc/REQUIREMENTS.md — Phase 7 entry: README factory sample fixed
+- mdb-sql-integration/doc/REQUIREMENTS.md — Phase 7 entry: README prose + samples fixed

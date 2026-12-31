@@ -36,3 +36,14 @@ and [doc/ARCHITECTURE.md](ARCHITECTURE.md).
   binds before returning), so the sleep was a misleading leftover. The
   remaining `Thread.sleep` sites in this module are 50 ms poll intervals
   inside deadline-bounded loops (the prescribed pattern).
+
+## Commit: unify_0_2_0 Phase 7 — final verification: README sample fixes (2027-01-01)
+
+### Changes
+- The README current-state content was pre-rewrite: `InMemoryMdbNamespace`
+  (no such class exists) and the `factory.create*Engine()` builder-style API
+  (the real API is the static `DialectEngineFactory.oltp` + the per-test
+  `dialectDb` / `execute` / `executeUpdate` on `IntegrationTestBase`).
+  Fixed: the `IntegrationTestBase` description + sample, the Test
+  Infrastructure list (`FileTableDescriptorStore` replaces the stale
+  `InMemoryMdbNamespace` entry), and the "Adding New Tests" sample.

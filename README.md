@@ -221,17 +221,22 @@ dependencies {
 Create an OLTP engine backed by MDB and execute SQL:
 
 ```java
+import ssg.mdb.server.InMemoryFragmentStore;
+import ssg.mdb.server.FileTableDescriptorStore;
 import ssg.mdb.sql.bridge.DialectEngineFactory;
-import ssg.mdb.api.MdbNamespace;
+import ssg.pex.sql.dialects.DialectDatabase;
 
-// Set up MDB namespace (use InMemoryNamespace for tests)
-MdbNamespace namespace = new InMemoryMdbNamespace();
+import java.nio.file.Files;
 
-// Create a factory for this namespace
-var factory = new DialectEngineFactory(namespace);
+// Obtain MDB storage components (a temp dir is enough to get started)
+var store = new InMemoryFragmentStore();
+var descriptors = new FileTableDescriptorStore(Files.createTempDirectory("mdb-desc-"));
+var basePath = Files.createTempDirectory("mdb-data-");
 
-// Create an OLTP engine (standard SQL with MDB storage)
-try (var db = factory.createOltpEngine()) {
+// Create an OLTP engine (standard SQL with MDB storage, PostgreSQL dialect)
+try (var db = DialectEngineFactory.oltp(
+        store, descriptors, null, basePath, "public",
+        DialectDatabase.DialectType.POSTGRESQL)) {
     // DDL
     db.execute("CREATE TABLE employees (id INTEGER, name VARCHAR(100), dept VARCHAR(50))");
 
@@ -250,7 +255,8 @@ try (var db = factory.createOltpEngine()) {
 Use the OLAP engine for window functions, CTEs, and multi-dimensional aggregation:
 
 ```java
-try (var db = factory.createOlapEngine()) {
+// Same `store` / `descriptors` / `basePath` as above
+try (var db = DialectEngineFactory.olap(store, descriptors, null, basePath, "olap_ns")) {
     db.execute("CREATE TABLE sales (id INT, region VARCHAR(20), amount INT)");
     db.execute("INSERT INTO sales VALUES (1, 'East', 100)");
     db.execute("INSERT INTO sales VALUES (2, 'East', 200)");
@@ -288,10 +294,10 @@ try (var db = factory.createOlapEngine()) {
 Access Oracle, MySQL, or PostgreSQL dialect features:
 
 ```java
-import ssg.mdb.sql.bridge.MdbDialectDatabase;
 import ssg.pex.sql.dialects.DialectDatabase.DialectType;
 
-try (var db = factory.createDialectEngine(DialectType.POSTGRESQL)) {
+// Same `store` / `descriptors` / `basePath` as above — one engine per dialect
+try (var db = DialectEngineFactory.oltp(store, descriptors, null, basePath, "pg_ns", DialectType.POSTGRESQL)) {
     db.execute("CREATE TABLE products (id INT, name VARCHAR(100), price DOUBLE)");
     db.execute("INSERT INTO products VALUES (1, 'Widget', 9.99)");
 
@@ -305,7 +311,7 @@ try (var db = factory.createDialectEngine(DialectType.POSTGRESQL)) {
     db.execute("SELECT name, price::INT FROM products WHERE name ILIKE '%widget%'");
 }
 
-try (var db = factory.createDialectEngine(DialectType.ORACLE)) {
+try (var db = DialectEngineFactory.oltp(store, descriptors, null, basePath, "oracle_ns", DialectType.ORACLE)) {
     db.execute("CREATE TABLE emp (id INT, name VARCHAR(50), mgr_id INT)");
     // Oracle CONNECT BY hierarchical query
     db.execute("SELECT * FROM emp CONNECT BY PRIOR id = mgr_id START WITH mgr_id IS NULL");
@@ -319,17 +325,22 @@ Get all engine types sharing one MDB namespace:
 
 ```java
 import ssg.mdb.sql.bridge.MdbEngineSet;
+import ssg.pex.sql.dialects.DialectDatabase.DialectType;
 
-MdbEngineSet engines = factory.createEngineSet();
+// All three flavours share one store over separate namespaces
+MdbEngineSet engines = DialectEngineFactory.mixed(
+        store, descriptors, null, basePath,
+        "oltp_ns", "olap_ns", "stream_ns",
+        DialectType.POSTGRESQL);
 
 // Use OLTP for writes
-try (var oltp = engines.oltpEngine()) {
+try (var oltp = engines.oltp()) {
     oltp.execute("CREATE TABLE orders (id INT, status VARCHAR(20), amount DOUBLE)");
     oltp.execute("INSERT INTO orders VALUES (1, 'NEW', 99.99)");
 }
 
 // Use OLAP for analytics on the same data
-try (var olap = engines.olapEngine()) {
+try (var olap = engines.olap()) {
     var result = olap.execute("""
         SELECT status, SUM(amount) AS total,
                RANK() OVER (ORDER BY SUM(amount) DESC) AS rank
@@ -459,19 +470,24 @@ See [`doc/DISTRIBUTED.md`](doc/DISTRIBUTED.md) for full architecture documentati
 |-------|------|---------|-------------|
 | `host` | `String` | `"localhost"` | TCP bind address |
 | `port` | `int` | `5432` | TCP listen port |
-| `namespace` | `MdbNamespace` | required | MDB namespace to serve |
-| `engineType` | `EngineType` | `OLTP` | Engine variant (OLTP, OLAP, DIALECT_*, MIXED) |
-| `maxConnections` | `int` | `100` | Maximum concurrent connections |
-| `queryTimeoutMs` | `long` | `30_000` | Per-query timeout in milliseconds |
+| `defaultDialect` | `DialectDatabase.DialectType` | `POSTGRESQL` | SQL dialect applied to client sessions |
+| `olapEnabled` | `boolean` | `false` | Enable OLAP (window functions, CTEs) on the wire |
+| `streamingEnabled` | `boolean` | `false` | Enable the streaming engine |
+| `defaultNamespace` | `String` | `"public"` | MDB namespace to serve |
+| `fragmentStore` | `FragmentStore` | required | MDB fragment storage |
+| `descriptorStore` | `TableDescriptorStore` | required | MDB `TableDescriptor` persistence |
+| `txManager` | `TransactionManager` | `null` | MDB transaction manager |
+| `basePath` | `Path` | required | Filesystem base path for the schema view |
+| `clusterConfig` | `ClusterConfig` | `null` (standalone) | Cluster topology for distributed mode |
 
 ```java
 MdbSqlServerConfig config = MdbSqlServerConfig.builder()
     .host("0.0.0.0")
     .port(15432)
-    .namespace(namespace)
-    .engineType(EngineType.OLAP)
-    .maxConnections(50)
-    .queryTimeoutMs(60_000L)
+    .olapEnabled(true)
+    .fragmentStore(store)
+    .descriptorStore(descriptors)
+    .basePath(basePath)
     .build();
 ```
 
@@ -482,7 +498,7 @@ MdbSqlServerConfig config = MdbSqlServerConfig.builder()
 
 ### Prerequisites
 
-- **JDK 24**
+- **JDK 25**
 - **Maven 3.9+** or **Gradle 8.14+** (Gradle wrapper included — no separate install needed)
 - MDB and PEX artifacts installed in local Maven repository (`mvn install` in those projects first)
 
@@ -544,6 +560,7 @@ See [`doc/NOSQL_COMPLIANCE.md`](doc/NOSQL_COMPLIANCE.md) for the full feature su
 ```java
 import ssg.mdb.nosql.bridge.NoSqlDialectFactory;
 import ssg.pex.nosql.Document;
+import ssg.pex.nosql.dialects.NoSqlDialect;
 import ssg.pex.nosql.dialects.mongodb.MongoQuery;
 import ssg.pex.nosql.dialects.mongodb.MongoUpdate;
 

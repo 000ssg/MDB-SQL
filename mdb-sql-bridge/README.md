@@ -55,25 +55,28 @@ Wraps both `MdbSqlDatabase` and PEX `StreamSimulator`. Adds CREATE STREAM, tumbl
 
 ### DialectEngineFactory
 
-The single entry point for creating engine instances. All engines created by the same factory share one MDB namespace and one `MdbBackedSchema`.
+The single entry point for creating engine instances — static factory methods built from the MDB storage primitives (`FragmentStore`, `TableDescriptorStore`, transaction manager, base path). Engines created over the same `FragmentStore` share MDB storage but operate over their own namespaces.
 
 ```java
-var factory = new DialectEngineFactory(namespace);
+FragmentStore store = ...;                 // e.g. InMemoryFragmentStore
+TableDescriptorStore descriptors = ...;    // e.g. FileTableDescriptorStore
+TransactionManager txManager = ...;        // null = none
+Path basePath = Path.of("/data/mdb");
 
-// Core OLTP engine
-var oltp = factory.createOltpEngine();
+// OLTP engine (dialect-aware: Oracle, MySQL, PostgreSQL, MSSQL)
+var pg = DialectEngineFactory.oltp(store, descriptors, txManager, basePath,
+        "public", DialectDatabase.DialectType.POSTGRESQL);
 
 // OLAP engine (window functions, CTEs, ROLLUP)
-var olap = factory.createOlapEngine();
-
-// Dialect engine (Oracle, MySQL, PostgreSQL, MSSQL)
-var pg = factory.createDialectEngine(DialectType.POSTGRESQL);
+var olap = DialectEngineFactory.olap(store, descriptors, txManager, basePath, "olap_ns");
 
 // Streaming engine
-var stream = factory.createStreamingEngine();
+var stream = DialectEngineFactory.streaming(store, descriptors, txManager, basePath, "stream_ns");
 
-// All engines sharing one namespace
-var engineSet = factory.createEngineSet();
+// All three flavours sharing one store over separate namespaces
+var engineSet = DialectEngineFactory.mixed(store, descriptors, txManager, basePath,
+        "oltp_ns", "olap_ns", "stream_ns",
+        DialectDatabase.DialectType.POSTGRESQL);
 ```
 
 ### MdbEngineSet
