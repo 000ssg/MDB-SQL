@@ -11,7 +11,7 @@ in `doc/REQUIREMENTS.md`.
 - [x] Phase 3: coverage policy (Gradle real gate, 80 % floors)
 - [x] Phase 4: testing (fresh 425/0/0 both reactors; latch audit 1 fix; badges refreshed; per-module coverage policy entries)
 - [x] Phase 5: interop (opt-in mdb-sql-interop-tests module, 18/18 local green, doc/ci-groups.md + doc/COMPATIBILITY.md)
-- [ ] Phase 6: CI (ci.yml re-shape; release.yml + publish-hotfix.yml verified current)
+- [x] Phase 6: CI (build-once ci.yml re-shape, priming tasks, cacheIf{false}, .gitattributes, release/hotfix verified)
 - [ ] Phase 7: final verification + docs sync
 
 ## Key facts (verified)

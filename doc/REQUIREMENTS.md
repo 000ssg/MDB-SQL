@@ -1135,3 +1135,76 @@ This document must be updated with every commit. See `AGENTS.md` for the full up
 ### REFERENCES (module entries)
 - mdb-sql-interop-tests/doc/REQUIREMENTS.md — module creation, cells moved, smoke-cell + wire-cell decisions, expansion (file created in this phase)
 - mdb-sql-bridge/doc/REQUIREMENTS.md — Phase 5 entry: cells moved out (badge 107 → 93) + coverage floor re-ratchet 45 → 40
+
+## Commit: unify_0_2_0 — Phase 6 (CI build-once) (2027-01-01)
+
+### Changes (global — CI pipeline + build file)
+- **ci.yml re-shape** (build-once, test per platform — cloned from the
+  lego-flow/PEX/MDB port):
+  - `build` (ubuntu-24.04) — the ONLY Maven Central client for the run:
+    ONE dependency download + ONE full compile, priming the shared
+    OS-agnostic warm cache (`modules-2`, `build-cache-1`, wrapper), the
+    JaCoCo agent jar (`primeJacocoAgent`, run with
+    `-PenableCoverage=true` so the agent tasks exist) and every module's
+    test runtime classpath (`resolveTestRuntime`, serialized); 429 retry
+    wrapper (exponential backoff, disguised-429 "Could not find any
+    matches" signature, 40-min deadline, compile/resolve logs uploaded on
+    failure).
+  - `test` (ubuntu, always-on) / `test-macos` (`run-macos` label) /
+    `test-windows` (`run-windows` label) — TEST ONLY: compiles restore
+    FROM-CACHE; the suite always runs live.
+  - `coverage-gate` — the REAL gate job (push to master/productize, or
+    PR with `run-coverage`): `test -PenableCoverage=true jacocoTestReport
+    jacocoCoverageGate`; per-module reports uploaded.
+  - `interoperability-tests` — opt-in (`run-interop` label): runs
+    `:mdb-sql-interop-tests:test -PskipInteropTests=false` + an
+    empty-result-set guard (a disabled/misflagged run would exit 0 with
+    zero tests). In-process — no Docker steps (unlike RWAMP's
+    interop-wamp group).
+  - Every job installs the sibling reference artifacts (MDB, PEX,
+    lego-flow) to the local Maven repository from their **`master`
+    branches** (mavenLocal is first in the resolution order) with an
+    `~/.m2/repository/ssg` cache step. **Decision D-6**: no branch
+    references in CI (user directive); the 0.2.0 build requires the
+    siblings' unify_0_2_0 topology (D-5) on their master, so the
+    merge-order constraint (sibling unify_0_2_0 → master BEFORE merging
+    MDB-SQL) is recorded in the ci.yml header + root AGENTS.md CI
+    Behavior rather than encoded as a branch pin.
+  - Label policy replaces the old one: `run-coverage` / `run-macos` /
+    `run-windows` / `run-interop` (the old `skip-coverage` label and the
+    ubuntu+macOS always-on matrix are gone; the legacy `2-windows` push
+    branch dropped); action versions aligned (cache@v5,
+    upload-artifact@v6); `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24`.
+- **Root `build.gradle.kts`** — `outputs.cacheIf { false }` on every
+  Test task (results never stored in or restored from the build cache);
+  NEW `primeJacocoAgent` (per module in the enableCoverage block + root
+  aggregator) and `resolveTestRuntime` (per subproject + root aggregator)
+  priming tasks.
+- **NEW `.gitattributes`** — `* text=auto eol=lf` (+ `*.bat eol=crlf`):
+  a CRLF checkout changes the warm-cache key AND every build-cache input
+  hash, defeating the warm cache on Windows.
+- **release.yml / publish-hotfix.yml verified current** — release.yml:
+  the stale "Always clone from master" comment fixed (the command clones
+  the siblings' matching release tag — coordinated release); both: the
+  `-x :mdb-sql-benchmarks:test` exclusions removed (benchmarks are JFR
+  tests in the verified run set; the publish loop already skips
+  non-published modules); GITHUB_TOKEN env on the hotfix test step.
+- Root AGENTS.md: Final Verification Protocol (`--rerun-tasks` no longer
+  required — Test tasks never restore from the build cache) + CI Behavior
+  section rewritten to the new pipeline + Coverage Policy (the Maven
+  jacoco profile is now a local convenience; the CI gate is the Gradle
+  job).
+
+### Verification
+- `./gradlew classes testClasses primeJacocoAgent -PenableCoverage=true
+  --parallel --continue --no-daemon` — BUILD SUCCESS; agent primed for
+  all 8 modules (1 artifact each).
+- `./gradlew resolveTestRuntime --max-workers=1 --no-daemon` — BUILD
+  SUCCESS; 8/8 module test-runtime classpaths resolved (24–54 artifacts).
+- Warm `./gradlew clean test --parallel --no-daemon` — compiles restore
+  FROM-CACHE from the build-job priming, every `:test` task executed
+  live (0 `:test FROM-CACHE`), `:mdb-sql-interop-tests` SKIPPED (opt-in
+  gating intact); suite 411 / 0 / 0.
+- `python3 -c "yaml.safe_load(...)"` on all three workflows — parse
+  clean; ci.yml carries the six jobs (build, test, test-macos,
+  test-windows, coverage-gate, interoperability-tests).

@@ -15,6 +15,7 @@ Status legend: ⬜ open · 🟦 in progress · ✅ done · ⛔ blocked
 | D-3 | 2026-12-30 | Coverage: Maven-only jacoco profile (no check) + report-only CI gate → replace with Gradle `coverageFloors` + `jacocoCoverageGate` (80 % default, ratcheted baselines; benchmarks/demos/integration out of scope). | ci.yml coverage-gate; pom.xml jacoco-coverage profile |
 | D-4 | 2026-12-30 | Spec pinning: sibling artifact pins (mdb/pex/lego-flow 0.2.0-SNAPSHOT) + per-dialect standard references recorded in `doc/COMPLIANCE.md` (single home). | pom.xml properties |
 | D-5 | 2026-12-31 | PEX dialect topology: the upgraded PEX split the dialect layer into per-dialect modules — the shared `pex-sql-dialects` no longer registers dialects at runtime. MDB-SQL keeps the shared dep (the `DialectDatabase` API) and adds the concrete `pex-sql-dialect-{postgresql,mysql,oracle,mssql}` (all four — the bridge factory serves any dialect) + `pex-nosql-dialect-{mongodb,cassandra}` at every declaration site (both reactors). Pins unchanged (0.2.0-SNAPSHOT) — topology adaptation, not a pin change. | fresh mvn/gradle runs 2026-12-31: first run failed with "No SqlDialect registered for ORACLE/…"; green after the dep additions |
+| D-6 | 2027-01-01 | CI sibling reference: ci.yml installs the sibling reference artifacts from the siblings' `master` branches — no branch references in CI (user directive 2027-01-01). Why it looked like a branch pin: the sibling unify_0_2_0 topology (D-5) was not on their `master` until merged. Avoidance: the sibling unify_0_2_0 branches are pushed and the user merges them into `master` BEFORE merging MDB-SQL — the merge-order constraint is recorded in the ci.yml header + root AGENTS.md CI Behavior, not encoded in the CI itself. | user message 2027-01-01; merge-order constraint |
 
 ## Baseline (measured)
 
@@ -80,10 +81,12 @@ Baseline table (measured 2026-12-31):
 - [x] local run against upgraded PEX/MDB (mavenLocal): Gradle 18/18 + Maven 18/18 green (all four dialects, incl. the new JOIN cell); normal builds unaffected (411/0/0 both reactors; plain build skips the module — verified SKIPPED); coverage floors re-ratcheted for the shrunken bridge scope (bridge 45→40, aggregate 30→25; ledger floor history)
 - [x] commit + REQUIREMENTS entry
 
-### Phase 6 — CI
-- [ ] ci.yml re-shape (label policy; real coverage-gate job; interop job on `run-interop` with sibling-install steps)
-- [ ] release.yml / publish-hotfix.yml verified current
-- [ ] commit + REQUIREMENTS entry
+### Phase 6 — CI (done 2027-01-01)
+- [x] ci.yml re-shape (build-once: build / test / test-macos / test-windows / coverage-gate / interoperability-tests; label policy run-coverage + run-macos + run-windows + run-interop; ubuntu always-on — macOS/Windows on-demand; sibling install from master + m2-ssg cache in every job; 429 retry wrapper; warm cache + .gitattributes LF pin; interop job = run + empty-result-set guard, no Docker — the interop-sql group is in-process)
+- [x] build-once build-file wiring: `outputs.cacheIf { false }` on all Test tasks; `primeJacocoAgent` (registered in the enableCoverage block, build job runs with `-PenableCoverage=true`) + `resolveTestRuntime` priming tasks in root `build.gradle.kts`; NEW `.gitattributes`
+- [x] release.yml / publish-hotfix.yml verified current: coordinated-release-tag comment fixed in release.yml (the command already cloned the matching sibling tag); full-suite runs (the `-x :mdb-sql-benchmarks:test` exclusions removed — benchmarks are JFR tests in the verified run set, and publishing already skips non-published modules); GITHUB_TOKEN env on the hotfix test step
+- [x] local verification: build-job invocations (`classes testClasses primeJacocoAgent -PenableCoverage=true` → 8/8 modules primed; `resolveTestRuntime` → 8/8) + warm `clean test` run (compiles FROM-CACHE, test tasks executed live, 0 `:test FROM-CACHE`, interop SKIPPED)
+- [x] commit + REQUIREMENTS entry
 
 ### Phase 7 — Final verification
 - [ ] checklist (both builds green, gate passes, interop green, docs verified per DOCUMENTATION_PRINCIPLES §6)

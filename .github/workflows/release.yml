@@ -29,8 +29,10 @@ jobs:
           cache: gradle
 
       # ── Install sibling project dependencies ──────────────────────
-      # Always clone from master (not the tag) — sibling projects use SNAPSHOT
-      # versions on master that match what MDB-SQL's gradle.properties expects.
+      # Coordinated release: MDB-SQL v0.x.0 depends on the ssg:mdb / ssg:pex /
+      # ssg:lego-flow-wamp release artifacts — clone the siblings' matching
+      # release tag (the same ref name) and publish it to the local Maven
+      # repository (mavenLocal is first in the resolution order).
       - name: Install MDB dependencies
         run: |
           git clone --depth 1 --branch ${{ github.ref_name }} https://github.com/000ssg/MDB.git ../MDB
@@ -56,8 +58,7 @@ jobs:
         run: |
           ./gradlew clean compileJava test \
             --parallel \
-            --no-daemon \
-            -x :mdb-sql-benchmarks:test
+            --no-daemon
         env:
           CI: true
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -65,7 +66,6 @@ jobs:
       - name: Publish to GitHub Packages
         run: |
           ./gradlew publishToMavenLocal publish \
-            -x :mdb-sql-benchmarks:test \
             --parallel \
             --no-daemon
         env:

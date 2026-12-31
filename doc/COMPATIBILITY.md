@@ -26,8 +26,9 @@ No Docker, no external services: the reference implementations are the
 sibling projects themselves — `ssg:pex` and `ssg:mdb` at `0.2.0-SNAPSHOT`
 (mavenLocal first, GitHub Packages fallback; pin policy in root
 `AGENTS.md` → Build System Consistency). CI installs them from their
-branches before the interop job; locally, publish them with
-`./gradlew publishToMavenLocal` (or rely on the GitHub Packages fallback).
+`master` branches before every CI job (merge-order note in the ci.yml
+header); locally, publish them with `./gradlew publishToMavenLocal` (or
+rely on the GitHub Packages fallback).
 
 ## Doc sync rule
 

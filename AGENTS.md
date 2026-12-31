@@ -200,9 +200,9 @@ mvn install -DskipTests
 ## Coverage Policy
 
 - JaCoCo attaches ONLY with `-PenableCoverage=true` (Gradle) — normal builds
-  pay zero instrumentation cost. The Maven `-Pjacoco-coverage` profile
-  (aggregate report, no check) remains for the report-only CI job until the
-  CI re-shape replaces it.
+  pay zero instrumentation cost. The Maven `-Pjacoco-coverage` profile is a
+  local aggregate-report convenience (no check); the CI gate is the
+  `coverage-gate` job running the Gradle `jacocoCoverageGate`.
 - The Coverage Gate is a REAL gate: per-module LINE floor (80 % default,
   ratcheted baseline floors in root `build.gradle.kts` `coverageFloors`),
   aggregate floor in the same file; missing exec data hard-fails.
@@ -255,24 +255,47 @@ mvn install -DskipTests
 **Before any PR, run BOTH build systems:**
 
 1. **Maven:** `mvn clean test`
-2. **Gradle:** `./gradlew clean test --rerun-tasks`
+2. **Gradle:** `./gradlew clean test`
 
-(`--rerun-tasks` is required until the build-once CI port lands the
-`outputs.cacheIf { false }` Test hardening — with `org.gradle.caching=true`
-set, a plain `clean test` could otherwise restore results FROM-CACHE.)
+(`clean` gives the fresh state; Test tasks never restore from the build
+cache — `outputs.cacheIf { false }` in `build.gradle.kts` — so the suite
+runs live without `--rerun-tasks`.)
 
 **NEVER report "verified" without explicitly running BOTH Maven and Gradle clean test commands.**
 
 ### CI Behavior
 
-- **ubuntu + macOS are the always-on platforms** (build matrix); `run-windows`
-  label on a PR enables the slow Windows run (disabled by default)
-- The coverage gate is a **report-only** job (aggregate JaCoCo report via
-  `mvn verify -Pjacoco-coverage`); `skip-coverage` label on a PR skips it.
-  A real per-module floor gate is the unify_0_2_0 target
-- Sibling artifacts are installed to the local Maven repository from their
-  `master` branches before every job
-- Benchmarks are excluded from the normal CI run (`-x :mdb-sql-benchmarks:test`)
+- **Build once, test per platform**: the `build` job (ubuntu) is the ONLY
+  Maven Central client for the run — ONE dependency download + ONE full
+  compile per pipeline run, priming the shared OS-agnostic warm cache
+  (`modules-2`, `build-cache-1`, wrapper), the JaCoCo agent jar
+  (`primeJacocoAgent` — registered only with `-PenableCoverage=true`), and
+  every module's test runtime classpath (`resolveTestRuntime`). The
+  per-platform test jobs are TEST ONLY — compile outputs restore
+  FROM-CACHE from the build job, and Test tasks never enter the build
+  cache (`outputs.cacheIf { false }` in `build.gradle.kts`), so every job
+  runs the suite live (no `clean`/`--rerun-tasks`)
+- **ubuntu is the always-on platform**; `run-macos` and `run-windows`
+  labels on a PR enable the optional platform runs (disabled by default)
+- The coverage gate is a REAL gate (the `coverage-gate` job: per-module
+  LINE floors + aggregate floor, root `build.gradle.kts`
+  `jacocoCoverageGate`), **disabled by default on PRs** — it runs
+  automatically on push to `master`/`productize`, or on a PR with the
+  `run-coverage` label
+- Interop runs ONLY in the `interoperability-tests` job (opt-in,
+  `run-interop` label); `mdb-sql-interop-tests` is never in the normal
+  build (doc/ci-groups.md, doc/COMPATIBILITY.md)
+- Sibling reference artifacts (ssg:mdb, ssg:pex, ssg:lego-flow-wamp at
+  0.2.0-SNAPSHOT) are installed to the local Maven repository from the
+  siblings' `master` branches before every job (mavenLocal is first in
+  the resolution order). **Merge-order dependency**: the 0.2.0 build
+  requires the siblings' unify_0_2_0 topology (PEX per-dialect modules,
+  D-5) on their `master` — merge the sibling branches before MDB-SQL
+  (ci.yml header)
+- Checkout line endings are pinned LF by `.gitattributes` — a CRLF checkout
+  changes the warm-cache key (hashFiles) AND every build-cache input hash,
+  defeating the whole warm cache on Windows
+- Node.js 24 forced via `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true`
 
 ## Documentation & Graphics Guidelines
 
