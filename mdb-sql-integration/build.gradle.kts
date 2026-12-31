@@ -14,4 +14,8 @@ dependencies {
     // PEX SQL — imported directly by integration tests (not transitively visible)
     implementation("ssg:pex-sql-core:${property("pexVersion")}")
     implementation("ssg:pex-sql-dialects:${property("pexVersion")}")
+    implementation("ssg:pex-sql-dialect-postgresql:${property("pexVersion")}")
+    implementation("ssg:pex-sql-dialect-mysql:${property("pexVersion")}")
+    implementation("ssg:pex-sql-dialect-oracle:${property("pexVersion")}")
+    implementation("ssg:pex-sql-dialect-mssql:${property("pexVersion")}")
 }

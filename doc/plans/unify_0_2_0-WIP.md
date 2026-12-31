@@ -14,6 +14,7 @@ Status legend: ⬜ open · 🟦 in progress · ✅ done · ⛔ blocked
 | D-2 | 2026-12-30 | Interop: formalize existing `InteroperabilityTest` (PEX↔MDB↔MDB-SQL, in `mdb-sql-bridge` tests) into an opt-in `interop-tests` module + dedicated CI job (`run-interop`). No Docker — the reference implementations are the sibling projects (installed from `master` in CI). | cleanup-1 commit be4c8c4; CI sibling-install steps |
 | D-3 | 2026-12-30 | Coverage: Maven-only jacoco profile (no check) + report-only CI gate → replace with Gradle `coverageFloors` + `jacocoCoverageGate` (80 % default, ratcheted baselines; benchmarks/demos/integration out of scope). | ci.yml coverage-gate; pom.xml jacoco-coverage profile |
 | D-4 | 2026-12-30 | Spec pinning: sibling artifact pins (mdb/pex/lego-flow 0.2.0-SNAPSHOT) + per-dialect standard references recorded in `doc/COMPLIANCE.md` (single home). | pom.xml properties |
+| D-5 | 2026-12-31 | PEX dialect topology: the upgraded PEX split the dialect layer into per-dialect modules — the shared `pex-sql-dialects` no longer registers dialects at runtime. MDB-SQL keeps the shared dep (the `DialectDatabase` API) and adds the concrete `pex-sql-dialect-{postgresql,mysql,oracle,mssql}` (all four — the bridge factory serves any dialect) + `pex-nosql-dialect-{mongodb,cassandra}` at every declaration site (both reactors). Pins unchanged (0.2.0-SNAPSHOT) — topology adaptation, not a pin change. | fresh mvn/gradle runs 2026-12-31: first run failed with "No SqlDialect registered for ORACLE/…"; green after the dep additions |
 
 ## Baseline (measured)
 
@@ -40,11 +41,11 @@ Status legend: ⬜ open · 🟦 in progress · ✅ done · ⛔ blocked
 - [x] READMEs: benchmarks, demos; badge block in all 7 (count values provisional — fixed in Phase 4)
 - [x] commit + REQUIREMENTS entry
 
-### Phase 2 — Build & deps
-- [ ] `mdbSqlVersion=0.2.0-SNAPSHOT` in gradle.properties; root build uses it
-- [ ] reactor consistency (7 modules, both reactors)
-- [ ] sibling resolution verified against upgraded PEX/MDB local publishes
-- [ ] commit + REQUIREMENTS entry
+### Phase 2 — Build & deps (done 2026-12-31)
+- [x] `mdbSqlVersion=0.2.0-SNAPSHOT` in gradle.properties; root build uses it (`version = property("mdbSqlVersion")`; publish exclusion renamed `nonPublishedProjects` to match the siblings, gains `mdb-sql-demos`)
+- [x] reactor consistency (7 modules, both reactors) — `mdb-sql-demos` gained a `pom.xml` (deps mirrored from its Gradle build; `pex-base` + `slf4j-simple` dependencyManagement entries added)
+- [x] sibling resolution verified against upgraded PEX/MDB local publishes — PEX/MDB (unify_0_2_0) + lego-flow (master) re-published to mavenLocal; the upgraded PEX dialect split required the per-dialect dep additions (D-5)
+- [x] commit + REQUIREMENTS entry
 
 ### Phase 3 — Coverage policy
 - [ ] `coverageFloors` + `jacocoCoverageGate` (80 % default, ratcheted baselines; benchmarks/demos/integration out of scope)

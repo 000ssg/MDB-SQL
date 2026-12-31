@@ -7,7 +7,7 @@ in `doc/REQUIREMENTS.md`.
 
 - [x] Phase 0: branch `unify_0_2_0` + plan + WIP
 - [x] Phase 1: structure & docs
-- [ ] Phase 2: build & deps (siblings from the upgraded PEX/MDB unify branches)
+- [x] Phase 2: build & deps (siblings from the upgraded PEX/MDB unify branches)
 - [ ] Phase 3: coverage policy (Gradle real gate, 80 % floors)
 - [ ] Phase 4: testing (badges = fresh counts, run-set consistency, timing pins)
 - [ ] Phase 5: interop (opt-in `interop-tests` module — PEX↔MDB↔MDB-SQL, doc/ci-groups.md, doc/COMPATIBILITY.md)

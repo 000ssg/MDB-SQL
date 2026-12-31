@@ -31,7 +31,7 @@ Primary objectives:
 | `mdb-sql-benchmarks` | JFR-based performance benchmarks (surefire `*Benchmark` tests) |
 | `mdb-nosql-bridge` | MDB-backed NoSQL engine — mirrors pex-nosql onto MDB storage |
 | `mdb-nosql-integration` | NoSQL integration tests (no production code) |
-| `mdb-sql-demos` | Usage examples and scenario demonstrations (Gradle reactor only; excluded from publishing) |
+| `mdb-sql-demos` | Usage examples and scenario demonstrations (both reactors; excluded from publishing) |
 
 Dependency flow (all `compile` scope unless noted):
 

@@ -21,7 +21,8 @@ Prerequisites.
 
 ## Scope
 
-- **Gradle reactor only** — no `pom.xml`; excluded from the Maven reactor and
-  from publishing.
+- **Both reactors, not published** — in the Maven and Gradle reactors
+  (dual-reactor consistency); excluded from publishing
+  (`nonPublishedProjects` in root `build.gradle.kts`).
 - **No tests** — demos are run, not verified. They double as living API
   documentation: keep them compiling against the current bridge API.

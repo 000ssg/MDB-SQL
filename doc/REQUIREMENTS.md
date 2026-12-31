@@ -934,3 +934,48 @@ This document must be updated with every commit. See `AGENTS.md` for the full up
 - mdb-sql-bridge/doc/REQUIREMENTS.md — (created in Phase 4 with the test-coverage policy; this structural change is recorded in the root entry)
 - mdb-nosql-bridge/doc/REQUIREMENTS.md — Phase 1 module doc tier entry
 - mdb-nosql-integration/doc/REQUIREMENTS.md — Phase 1 module doc tier entry
+
+## Commit: unify_0_2_0 — Phase 2 (build & deps) (2026-12-31)
+
+### Changes (global — build system)
+- **`gradle.properties`** — `mdbSqlVersion=0.2.0-SNAPSHOT`; the root
+  `build.gradle.kts` now reads it (`version = property("mdbSqlVersion")`
+  instead of the hardcoded literal). Publish exclusion renamed
+  `skipPublishProjects` → `nonPublishedProjects` (sibling naming) and
+  gains `mdb-sql-demos` (the demos build file always claimed to be
+  excluded from publishing; the mechanism was missing).
+- **Reactor consistency** — `mdb-sql-demos` joined the Maven reactor:
+  NEW `mdb-sql-demos/pom.xml` (deps mirrored 1:1 from its Gradle build);
+  root POM `dependencyManagement` gained `pex-base` and `slf4j-simple`
+  (version-less dep rule — a missing entry fails the whole reactor load).
+  Both reactors now list the same 7 modules; benchmarks + demos are in
+  both but not published.
+- **Sibling re-publish** — PEX + MDB (their `unify_0_2_0` branches) and
+  lego-flow (`master`) re-published to the local Maven repository
+  (mavenLocal held artifacts from weeks earlier — the old PEX in
+  particular no longer matches the current module topology).
+- **PEX dialect topology (D-5)** — the upgraded PEX split the dialect
+  layer into per-dialect modules; the shared `pex-sql-dialects` no
+  longer registers dialects at runtime (first fresh run failed with
+  "No SqlDialect registered for ORACLE/MSSQL/MYSQL/POSTGRESQL"). Every
+  declaration site (both reactors: bridge/server-impl/integration/
+  benchmarks + nosql-bridge/nosql-integration/demos poms and Gradle
+  builds; root POM `dependencyManagement`) keeps the shared artifact
+  (the `DialectDatabase` API) and adds the concrete
+  `pex-sql-dialect-{postgresql,mysql,oracle,mssql}` (all four — the
+  bridge factory serves any dialect) and `pex-nosql-dialect-{mongodb,
+  cassandra}`. Pins unchanged (0.2.0-SNAPSHOT) — topology adaptation,
+  not a pin change.
+- Root AGENTS.md Build System Consistency + demos doc tier synced to the
+  new reactor/publish facts (both reactors, not published).
+
+### Verification
+- `mvn clean test` — BUILD SUCCESS, all 8 reactor entries (7 modules +
+  root): bridge 107, server-impl 33, integration 150, benchmarks 17,
+  nosql-bridge 0, nosql-integration 118, demos 0 — **425 run / 0
+  failures / 0 errors** (fresh run after the dialect dep fix).
+- `./gradlew clean test` — BUILD SUCCESSFUL, identical per-module totals
+  (**425 / 0 / 0**) — dual-reactor parity on the upgraded sibling
+  artifacts.
+- README badge counts (Phase 1 seed values) are provisional until the
+  Phase 4 refresh — the fresh per-module counts above are the reference.

@@ -34,6 +34,12 @@ dependencies {
 
     // PEX SQL (transitive through mdb-sql-bridge but not declared as api there)
     api("ssg:pex-sql-dialects:${property("pexVersion")}")
+    api("ssg:pex-sql-dialect-postgresql:${property("pexVersion")}")
+    api("ssg:pex-sql-dialect-mysql:${property("pexVersion")}")
+    api("ssg:pex-sql-dialect-oracle:${property("pexVersion")}")
+    api("ssg:pex-sql-dialect-mssql:${property("pexVersion")}")
+    api("ssg:pex-nosql-dialect-mongodb:${property("pexVersion")}")
+    api("ssg:pex-nosql-dialect-cassandra:${property("pexVersion")}")
     api("ssg:pex-sql-core:${property("pexVersion")}")
     api("ssg:pex-base:${property("pexVersion")}")
 

@@ -68,6 +68,22 @@
         </dependency>
         <dependency>
             <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialect-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialect-mysql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialect-oracle</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialect-mssql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
             <artifactId>pex-sql-olap</artifactId>
         </dependency>
         <dependency>

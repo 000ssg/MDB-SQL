@@ -17,6 +17,10 @@ dependencies {
     // PEX SQL artifacts
     implementation("ssg:pex-sql-core:${property("pexVersion")}")
     implementation("ssg:pex-sql-dialects:${property("pexVersion")}")
+    implementation("ssg:pex-sql-dialect-postgresql:${property("pexVersion")}")
+    implementation("ssg:pex-sql-dialect-mysql:${property("pexVersion")}")
+    implementation("ssg:pex-sql-dialect-oracle:${property("pexVersion")}")
+    implementation("ssg:pex-sql-dialect-mssql:${property("pexVersion")}")
     implementation("ssg:pex-sql-olap:${property("pexVersion")}")
     implementation("ssg:pex-sql-streaming:${property("pexVersion")}")
 }

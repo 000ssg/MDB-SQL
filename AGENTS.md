@@ -18,7 +18,7 @@ PostgreSQL-compatible tool — `psql`, JDBC, DBeaver — against columnar MDB da
 | `mdb-sql-benchmarks` | JFR-based performance benchmarks (surefire `*Benchmark` tests) |
 | `mdb-nosql-bridge` | MDB-backed NoSQL engine — mirrors pex-nosql onto MDB storage |
 | `mdb-nosql-integration` | NoSQL integration tests (no production code) |
-| `mdb-sql-demos` | Usage examples / `DemoRunner` scenarios (Gradle reactor only) |
+| `mdb-sql-demos` | Usage examples / `DemoRunner` scenarios (both reactors; not published) |
 
 Project architecture (module split, design decisions, known limitations):
 [doc/ARCHITECTURE.md](doc/ARCHITECTURE.md).
@@ -124,7 +124,7 @@ module/
   README.md                 — Overview, features, quick-start, dependency badges (Tests shield = home of the test count)
   AGENTS.md                 — Module-specific conventions (references root AGENTS.md)
   CLAUDE.md                 — Symlink: CLAUDE.md -> AGENTS.md
-  pom.xml                   — Maven POM (mdb-sql-demos: Gradle-only, no pom)
+  pom.xml                   — Maven POM
   build.gradle.kts          — Gradle build
   doc/
     ARCHITECTURE.md         — Module purpose, Mermaid diagrams, design decisions
@@ -134,7 +134,7 @@ module/
   src/test/java/
 ```
 
-Every leaf module MUST have all files (demos: no pom.xml, no doc/COMPLIANCE).
+Every leaf module MUST have all files (demos: no doc/COMPLIANCE; no tests).
 New modules without these are **non-compliant** — the complete rule set (tiers,
 ownership, formatting, new-module checklist, verification discipline) is
 [doc/DOCUMENTATION_PRINCIPLES.md](doc/DOCUMENTATION_PRINCIPLES.md).
@@ -164,17 +164,24 @@ module resolution strategies.
 3. **Dependency groupId is `ssg`** — never `ssg.mdb` / `ssg.pex`.
 4. **Sibling artifact pins** — `ssg:mdb`, `ssg:pex`, `ssg:lego-flow-wamp` are
    pinned at `0.2.0-SNAPSHOT` (`gradle.properties` `mdbVersion`/`pexVersion`/
-   `legoFlowVersion`; root POM `<properties>`). Resolution order: local Maven
-   repository first, GitHub Packages fallback. A pin change is a decision
-   logged in the WIP ledger — never a silent bump.
+   `legoFlowVersion`; root POM `<properties>`; own version from
+   `mdbSqlVersion`). Resolution order: local Maven repository first, GitHub
+   Packages fallback. A pin change is a decision logged in the WIP ledger —
+   never a silent bump. PEX's dialect layer is split into per-dialect
+   modules: declare the shared `pex-sql-dialects` (the `DialectDatabase`
+   API) plus the concrete `pex-sql-dialect-{postgresql,mysql,oracle,mssql}`
+   / `pex-nosql-dialect-{mongodb,cassandra}` — the shared artifact alone no
+   longer registers dialects at runtime.
 5. **Published artifact names differ from project names** — GitHub Packages
    artifactIds carry a project prefix (`mdb-sql-project-bridge`,
    `mdb-nosql-project-bridge`, …) to avoid collisions with the sibling
    projects (all share groupId `ssg`); the overrides live in root
    `build.gradle.kts` `artifactIdOverrides` (Gradle) and each module's
    POM (Maven).
-6. `mdb-sql-demos` is in the Gradle reactor only (no `pom.xml`);
-   `mdb-sql-benchmarks` is in both reactors but excluded from publishing.
+6. `mdb-sql-demos` is in both reactors but excluded from publishing
+   (root `build.gradle.kts` `nonPublishedProjects`; the module pom has no
+   distribution configuration); `mdb-sql-benchmarks` is likewise in both
+   reactors but not published.
 
 ### Pre-Approved Build Commands
 ```bash
@@ -187,7 +194,7 @@ mvn install -DskipTests
 - [ ] `./gradlew test` succeeds
 - [ ] No module references a non-`ssg` groupId for inter-module deps
 - [ ] All modules with tests declare JUnit + AssertJ test dependencies
-- [ ] Both reactors list the same module set (demos: Gradle-only by design)
+- [ ] Both reactors list the same module set (7 modules; benchmarks + demos not published)
 
 ## Coverage Policy
 

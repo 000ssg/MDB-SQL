@@ -11,8 +11,8 @@ Usage examples and scenario demonstrations (`DemoRunner`). Reference material
 
 ## Module Invariants
 
-- **Gradle reactor only** — the module has no `pom.xml`; it is excluded from
-  the Maven reactor and from publishing.
+- **Both reactors, not published** — in the Maven and Gradle reactors;
+  excluded from publishing (`nonPublishedProjects` in root `build.gradle.kts`).
 - **No tests** — demos are run, not verified: `./gradlew :mdb-sql-demos:runDemos`
   (or `runAllDemos`) executes the `DemoRunner` scenario set.
 - **Demos must compile against the current bridge API** — they double as

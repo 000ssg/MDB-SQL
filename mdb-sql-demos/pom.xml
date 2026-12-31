@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  MDB-SQL Demos — usage examples and scenario demonstrations.
+  In both reactors (dual-reactor consistency); NOT published — the Gradle
+  root excludes it from the publish loop (nonPublishedProjects) and this
+  module has no distribution configuration.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ssg</groupId>
+        <artifactId>mdb-sql-project</artifactId>
+        <version>0.2.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mdb-sql-demos</artifactId>
+
+    <dependencies>
+        <!-- MDB-SQL modules (project dependencies) -->
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>mdb-sql-project-bridge</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>mdb-sql-project-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>mdb-nosql-project-bridge</artifactId>
+        </dependency>
+        <!-- PEX SQL (transitive through mdb-sql-bridge but not declared as api there) -->
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialects</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialect-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialect-mysql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialect-oracle</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-dialect-mssql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-sql-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-base</artifactId>
+        </dependency>
+        <!-- PEX NoSQL (needed for the NoSQL bridge demo) -->
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-nosql-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-nosql-dialects</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-nosql-dialect-mongodb</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>pex-nosql-dialect-cassandra</artifactId>
+        </dependency>
+        <!-- MDB (transitive through mdb-sql-bridge but not declared as api there) -->
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>mdb-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>mdb-server-java</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>mdb-tx</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>mdb-distributed-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-simple</artifactId>
+        </dependency>
+    </dependencies>
+</project>

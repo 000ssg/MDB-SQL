@@ -165,7 +165,7 @@ flowchart LR
 | **mdb-sql-benchmarks** | (not published) | JFR-based benchmarks: engine variants, dialect comparison, query complexity ladder |
 | **mdb-nosql-bridge** | `ssg:mdb-nosql-project-bridge` | MDB-backed NoSQL engine: TrackingNoSqlCollection, MdbNoSqlDatabase, MdbCollectionSerializer, SimpleJson serializer |
 | **mdb-nosql-integration** | `ssg:mdb-nosql-project-integration` | NoSQL integration tests: MongoDB, Cassandra, persistence, compliance |
-| **mdb-sql-demos** | (not published; Gradle reactor only) | Usage examples and scenario demonstrations (`DemoRunner`) |
+| **mdb-sql-demos** | (not published) | Usage examples and scenario demonstrations (`DemoRunner`) |
 
 ---
 
@@ -622,7 +622,7 @@ All integration tests use `InMemoryFragmentStore` for volatile MDB storage — n
 
 ```
 MDB-SQL/
-  pom.xml                      Maven root (6 modules; mdb-sql-demos is Gradle-only)
+  pom.xml                      Maven root (7 modules)
   build.gradle.kts             Gradle root (7 modules)
   settings.gradle.kts          Gradle module declarations
   gradle.properties            version pins (siblings, JUnit, AssertJ, SLF4J)

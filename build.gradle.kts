@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "ssg"
-version = "0.2.0-SNAPSHOT"
+version = property("mdbSqlVersion") as String
 
 val junitVersion = property("junitVersion") as String
 val junitPlatformVersion = property("junitPlatformVersion") as String
@@ -108,7 +108,7 @@ subprojects {
 }
 
 // ── Maven Publish ──
-val skipPublishProjects = setOf("mdb-sql-benchmarks")
+val nonPublishedProjects = setOf("mdb-sql-benchmarks", "mdb-sql-demos")
 
 // ArtifactId overrides: published artifacts use unique names to avoid conflicts
 // with sibling projects on GitHub Packages (all share groupId "ssg").
@@ -123,7 +123,7 @@ val artifactIdOverrides: Map<String, String> = mapOf(
 )
 
 subprojects.forEach { subproject ->
-    if (subproject.name in skipPublishProjects) return@forEach
+    if (subproject.name in nonPublishedProjects) return@forEach
     
     subproject.plugins.apply("maven-publish")
     
