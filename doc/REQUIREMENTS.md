@@ -1349,3 +1349,41 @@ tasks are never build-cached, the suite simply ran cold.
 ### REFERENCES
 - MDB doc/REQUIREMENTS.md (2027-01-01) — the full forensics (the
   mechanism, the single-run timeline, the v2 rationale)
+
+## Commit: Windows-only BindException in DistributedSqlTest — pre-bind the remote data port (2027-01-01)
+
+### Problem (CI run 143801856152 — windows-latest test job, 7/7 DistributedSqlTest failures)
+With the cross-OS warm cache now working (entry above), the Windows job's first
+FULL test run exposed a latent Windows-specific defect in the distributed
+integration tests: every `DistributedSqlTest` test (7/7; 150 tests → 7 failed)
+died with `java.net.BindException` on the remote node's data bind.
+
+Mechanism: Windows recycles just-freed ephemeral ports to the next port-0
+socket (free-list head), while Linux/macOS allocate sequentially. The test
+verified ports probe-then-bind: open port 0, record the port, close. The
+remote's data port R was probed and released BEFORE `MdbSqlServer.start`
+reached `transport.start` — and by then `DistributedSqlNode.start` had already
+opened the remote's `MasterChannel` client socket on port 0, which took the
+just-freed R; the data bind then collided with a socket the same JVM held.
+Deterministic 7/7; the master's path never fails (exact-port binds only, no
+port-0 allocations in between). Retrying cannot fix it.
+
+### Fix
+- `mdb-sql-server-impl`: `BlockingTransport` gains an adopting constructor
+  (`BlockingTransport(ServerSocketChannel)`) — `start` skips open/bind,
+  `port()`/`stop()` keep their contract. A secured port can now stay secured
+  until the listener that owns it.
+- `mdb-sql-integration`: `DistributedSqlTest` chooses all three cluster ports
+  (P, P+1, R) while all three are simultaneously bound, and keeps the remote
+  data socket open until the remote transport adopts it.
+
+### Verification
+- Local (macOS): `./gradlew clean test` and `mvn clean test` both green (both
+  reactors; the Windows recycling cannot be reproduced on POSIX).
+- The next windows-latest CI run is the real repro for this defect.
+
+### REFERENCES
+- mdb-sql-server-impl/doc/REQUIREMENTS.md (2027-01-01) — the adopting
+  constructor + the new in-module test
+- mdb-sql-integration/doc/REQUIREMENTS.md (2027-01-01) — the port-acquisition
+  rework

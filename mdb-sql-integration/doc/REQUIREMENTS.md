@@ -47,3 +47,30 @@ and [doc/ARCHITECTURE.md](ARCHITECTURE.md).
   Fixed: the `IntegrationTestBase` description + sample, the Test
   Infrastructure list (`FileTableDescriptorStore` replaces the stale
   `InMemoryMdbNamespace` entry), and the "Adding New Tests" sample.
+
+## Commit: Windows port steal — DistributedSqlTest holds all three cluster ports until the listeners own them (2027-01-01)
+
+### Problem (CI run 143801856152, windows-latest only)
+Every `DistributedSqlTest` test (7/7; 150 tests → 7 failed) died with
+`java.net.BindException` on the remote node's data bind. The old flow was
+probe-then-bind: `findFreePortPair()` secured P/P+1 and closed its probes,
+`findFreePort()` secured R and closed its probe, then the master and remote
+were started. Windows recycles just-freed ephemeral ports to the next port-0
+socket, so (a) the remote's `MasterChannel` client socket — opened inside
+`DistributedSqlNode.start` BEFORE the data bind — could take R back, and (b)
+the P/P+1 probes could even hand out R ∈ {P, P+1}. Deterministic 7/7 on
+windows-latest; POSIX sequential allocation never reproduces it.
+
+### Changes
+- Replaced the two probe helpers with `acquireClusterPorts()`: all three ports
+  (master data P, coordination P+1, remote data R) are chosen while all three
+  are simultaneously bound — R is assigned while P and P+1 are held, so
+  R ∉ {P, P+1}. The P/P+1 probes close as soon as R is secured (safe: the
+  master's startup path performs only exact-port binds — no port-0
+  allocations — between the probes closing and the master's real binds). The
+  remote data socket is returned OPEN.
+- The remote transport is built with the `BlockingTransport(ServerSocketChannel)`
+  adopting constructor — R stays bound through the remote's startup, so the
+  `MasterChannel` client socket cannot take it (server-impl owns that path).
+- Full mechanism + cross-repo context: root doc/REQUIREMENTS.md entry of the
+  same date.

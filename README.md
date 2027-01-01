@@ -618,7 +618,7 @@ dependencies {
 | Module | Tests | Focus |
 |--------|------:|-------|
 | mdb-sql-bridge | 129 | TrackingTable, type conversions, schema adapter, transactions, engine factory, interop smoke, distributed cluster, predicate push-down, DDL bridge |
-| mdb-sql-server-impl | 54 | PG wire type mapping, wire protocol (scripted channel + real socket), transport + server lifecycle |
+| mdb-sql-server-impl | 55 | PG wire type mapping, wire protocol (scripted channel + real socket), transport + server lifecycle |
 | mdb-nosql-bridge | 36 | SimpleJson, fragment byte layout, modified-`_id` tracking, dialect factory (Mongo + Cassandra) |
 | mdb-sql-integration | 50 | DDL/DML, SELECT, OLAP, multi-dialect, partial fragments, network, PG wire |
 | mdb-sql-integration (distributed) | 7 | Master/remote cluster, delta propagation, VACUUM, roles |

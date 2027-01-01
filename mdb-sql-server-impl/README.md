@@ -2,7 +2,7 @@
 
 ![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
 ![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
-![Tests 54](https://img.shields.io/badge/tests-54-brightgreen)
+![Tests 55](https://img.shields.io/badge/tests-55-brightgreen)
 ![License MIT](https://img.shields.io/badge/license-MIT-green)
 
 PostgreSQL wire protocol v3 TCP server for MDB-SQL. Enables any PostgreSQL-compatible

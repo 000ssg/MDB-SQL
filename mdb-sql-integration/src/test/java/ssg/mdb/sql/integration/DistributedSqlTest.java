@@ -16,8 +16,11 @@ import ssg.mdb.sql.server.MdbSqlServer;
 import ssg.mdb.sql.server.MdbSqlServerConfig;
 import ssg.pex.sql.dialects.DialectDatabase;
 
+import java.io.Closeable;
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.nio.channels.ServerSocketChannel;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -50,6 +53,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * by {@code remoteDir}); the remote receives a CMD_SYNC_NOTIFY from master after a
  * peer commit, but this is asynchronous. Therefore only remote→master propagation
  * is tested deterministically.
+ *
+ * <h3>Port allocation note</h3>
+ * All three cluster ports (master data {@code P}, coordination {@code P+1},
+ * remote data {@code R}) are chosen while all three are simultaneously bound,
+ * and the remote data socket stays open until the remote transport adopts it
+ * (see {@link #acquireClusterPorts()}). Windows recycles just-freed ephemeral
+ * ports to the next port-0 socket, so a probe-then-bind sequence left a window
+ * in which the remote's {@code MasterChannel} client socket — opened inside
+ * {@link ssg.mdb.sql.bridge.DistributedSqlNode#start} before the data bind —
+ * could take {@code R}, making the data bind fail with a {@code BindException}
+ * on every test run.
  */
 class DistributedSqlTest {
 
@@ -69,33 +83,77 @@ class DistributedSqlTest {
     private int remotePort;
 
     /**
-     * Find a free port P such that P+1 is also free (needed for coordination port).
+     * The three cluster ports: master data port {@code P}, coordination port
+     * {@code P+1}, remote data port {@code R} — plus the remote's data socket,
+     * still open.
+     *
+     * <p>{@code remoteHeldSocket} must be handed to the remote transport's
+     * {@link BlockingTransport#BlockingTransport(ServerSocketChannel)}
+     * constructor: it stays bound through remote startup so the port-0 client
+     * socket opened by {@code MasterChannel} cannot be assigned {@code R}.
      */
-    private static int findFreePortPair() throws IOException {
-        for (int attempt = 0; attempt < 30; attempt++) {
-            try (ServerSocket s1 = new ServerSocket(0)) {
-                int p = s1.getLocalPort();
-                // Check p+1
-                try (ServerSocket s2 = new ServerSocket(p + 1)) {
-                    return p;
-                } catch (IOException ignored) {
-                    // p+1 in use, retry
-                }
-            }
-        }
-        throw new IOException("Could not find two consecutive free ports after 30 attempts");
+    private record ClusterPorts(int masterPort, int remotePort, ServerSocketChannel remoteHeldSocket) {
     }
 
-    private static int findFreePort() throws IOException {
-        try (ServerSocket s = new ServerSocket(0)) {
-            return s.getLocalPort();
+    /**
+     * Choose all three cluster ports while every one of them is bound.
+     *
+     * <p>{@code R} is assigned while {@code P} and {@code P+1} are bound, so
+     * {@code R ∉ {P, P+1}}. The probe sockets for {@code P}/{@code P+1} are
+     * closed as soon as {@code R} is secured — safe, because the master's
+     * startup path performs only exact-port binds (no port-0 allocations)
+     * between the probe closing and the master's real binds.
+     *
+     * <p>The remote data socket is <em>not</em> closed: it is returned open
+     * for the remote transport to adopt.
+     */
+    private static ClusterPorts acquireClusterPorts() throws IOException {
+        for (int attempt = 0; attempt < 30; attempt++) {
+            ServerSocket dataProbe = new ServerSocket(0);
+            ServerSocket coordProbe = null;
+            ServerSocketChannel remoteHeld = null;
+            boolean secured = false;
+            try {
+                int master = dataProbe.getLocalPort();
+                coordProbe = new ServerSocket(master + 1);
+                remoteHeld = ServerSocketChannel.open();
+                remoteHeld.configureBlocking(true);
+                remoteHeld.socket().setReuseAddress(true);
+                remoteHeld.bind(new InetSocketAddress("localhost", 0));
+                secured = true; // from here on, remoteHeld is the caller's to adopt
+                return new ClusterPorts(master,
+                        ((InetSocketAddress) remoteHeld.getLocalAddress()).getPort(),
+                        remoteHeld);
+            } catch (IOException ignored) {
+                // P+1 in use (or channel setup failed) — retry with a fresh triple
+            } finally {
+                if (!secured) {
+                    closeQuietly(remoteHeld);
+                }
+                closeQuietly(coordProbe);
+                closeQuietly(dataProbe);
+            }
+        }
+        throw new IOException("Could not find free cluster ports after 30 attempts");
+    }
+
+    private static void closeQuietly(Closeable c) {
+        if (c != null) {
+            try {
+                c.close();
+            } catch (IOException ignored) {
+            }
         }
     }
 
     @BeforeEach
     void startCluster() throws Exception {
-        masterPort = findFreePortPair();
-        remotePort = findFreePort();
+        // All three ports are chosen while simultaneously bound (see
+        // acquireClusterPorts); the remote data socket stays open until the
+        // remote transport adopts it.
+        ClusterPorts ports = acquireClusterPorts();
+        masterPort = ports.masterPort();
+        remotePort = ports.remotePort();
 
         // Both nodes share the same descriptor store so DDL propagates via the shared schema dir
         TableDescriptorStore sharedDs = new FileTableDescriptorStore(schemaDir);
@@ -135,8 +193,10 @@ class DistributedSqlTest {
                 .clusterConfig(remoteCfg)
                 .build();
 
+        // The remote transport adopts the still-bound data socket — R was
+        // secured in acquireClusterPorts and must not be re-allocated.
         remoteServer = MdbSqlServer.start(remoteSrvCfg,
-                new BlockingTransport("localhost", remotePort));
+                new BlockingTransport(ports.remoteHeldSocket()));
     }
 
     @AfterEach

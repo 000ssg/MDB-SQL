@@ -7,6 +7,7 @@ import ssg.legoflow.service.channel.DataChannel;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.nio.channels.ServerSocketChannel;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -93,6 +94,35 @@ class BlockingTransportTest {
         transport.start(handler());
         transport.close();
         assertThat(transport.isRunning()).isFalse();
+    }
+
+    @Test
+    void adopt_preBoundChannel_servesConnectionsOnItsPort() throws Exception {
+        ServerSocketChannel preBound = ServerSocketChannel.open();
+        preBound.configureBlocking(true);
+        preBound.socket().setReuseAddress(true);
+        preBound.bind(new InetSocketAddress("localhost", 0));
+        int expectedPort = ((InetSocketAddress) preBound.getLocalAddress()).getPort();
+
+        CountDownLatch dispatched = new CountDownLatch(1);
+        transport = new BlockingTransport(preBound);
+        assertThatThrownBy(transport::port)
+                .isInstanceOf(IllegalStateException.class); // not started yet
+        transport.start(channel -> dispatched.countDown());
+
+        // The channel is adopted as-is — start() must not rebind it, and
+        // port() must report the port the channel already holds.
+        assertThat(transport.isRunning()).isTrue();
+        assertThat(transport.port()).isEqualTo(expectedPort);
+
+        try (Socket client = new Socket()) {
+            client.connect(new InetSocketAddress("localhost", expectedPort), 5_000);
+            assertThat(dispatched.await(10, TimeUnit.SECONDS))
+                    .as("handler must be dispatched on the adopted channel").isTrue();
+        }
+
+        transport.stop();
+        assertThat(preBound.isOpen()).isFalse(); // stop() owns the adopted channel
     }
 
     private static ConnectionHandler handler() {

@@ -71,3 +71,30 @@ and [doc/ARCHITECTURE.md](ARCHITECTURE.md).
 - Test count 33 → 54 (module README badge + root Testing table).
 - Coverage: 6.3 % → 73.9 % LINE; floor 5 % → 70 % (next-lower 5 % step —
   the floor is the variance rule, the climb is the plan).
+
+## Commit: Windows port steal — BlockingTransport adopts a pre-bound channel (2027-01-01)
+
+### Problem (CI run 143801856152, windows-latest only)
+All seven `DistributedSqlTest` tests failed with `java.net.BindException` on the
+remote node's data bind. Mechanism: the integration test probed a port (open,
+record, close) and passed it to `MdbSqlServer.start`, which binds it only at the
+END of startup — after `DistributedSqlNode.start` has already opened the
+remote's `MasterChannel` client socket on port 0. Windows recycles just-freed
+ephemeral ports to the next port-0 socket, so the client socket took the port
+the probe had just released, and the data bind collided with it — deterministic
+7/7. POSIX sequential allocation never reproduces it. Retrying cannot fix it:
+the port is not "temporarily busy" — it is held by a socket the same JVM owns.
+
+### Changes
+- New adopting constructor `BlockingTransport(ServerSocketChannel
+  preBoundChannel)`: `start` uses the provided channel as-is (no open, no
+  bind; blocking mode + `SO_REUSEADDR` are the caller's job), `port()` reports
+  the channel's bound port, `stop()` closes it as before. The existing
+  `(host, port)` constructor is unchanged.
+- Makes the invariant expressible: a secured port must stay secured until the
+  listener that owns it — on Windows the probe→bind window is a TOCTOU that
+  the OS resolves against you.
+- `BlockingTransportTest` +1 (`adopt_preBoundChannel_servesConnectionsOnItsPort`):
+  `port()` before start, adoption without rebind, the accept loop on the adopted
+  channel, `stop` closing the channel. Test count 54 → 55 (module README badge
+  + root Testing table).
