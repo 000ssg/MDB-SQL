@@ -1315,3 +1315,37 @@ This document must be updated with every commit. See `AGENTS.md` for the full up
 ### Submodule references
 - mdb-nosql-bridge/doc/REQUIREMENTS.md — the 36 tests, the coverage policy
   flip (floor 0.90), the byte-order doc fix, test count 0 → 36
+
+## Commit: CI — cross-OS warm-cache restore for the Windows job (2027-01-01)
+
+### Problem (latent — same defect the sibling repos hit in their
+2026-12-31 runs)
+The windows job can never restore the ubuntu-primed warm cache:
+`actions/cache` matches entries by a `version` hashing the per-runner-OS
+archive tool, and the default `enableCrossOsArchive: false` treats a
+version mismatch as a unique cache that is never restored. Measured in
+MDB run 143474622633 (windows 2m34s vs 37s on ubuntu), PEX run
+143392711372 (windows 98/98 re-executed) and RWAMP run 143392615640
+(windows 49/49 re-executed): re-download + full recompile, while the
+POSIX jobs ran most tasks FROM-CACHE. No tests were skipped — Test
+tasks are never build-cached, the suite simply ran cold.
+
+### Fix
+- `enableCrossOsArchive: true` on all six warm-cache steps (build, the
+  three test jobs, coverage-gate, interop) — hosted runners carry the
+  tools cross-OS archives need (Windows ships tar; zstd is
+  preinstalled).
+- Key prefix `mdb-sql-gradle-warm-v1-` → `v2-`: a windows job that
+  misses the restore SAVES a windows-native entry for the same key
+  alongside the build job's POSIX one (happened in all three sibling
+  runs), and a failed restore hard-fails the action with no no-cache
+  fallback — the pool starts fresh under cross-OS semantics (one-time
+  cost: the next run's cold build).
+- The per-OS `${{ runner.os }}-m2-ssg-…` sibling Maven caches are
+  untouched — OS-scoped by design (each OS saves/restores its own
+  entry).
+- ci.yml comments: the "slow Windows build" phrasing is dropped.
+
+### REFERENCES
+- MDB doc/REQUIREMENTS.md (2027-01-01) — the full forensics (the
+  mechanism, the single-run timeline, the v2 rationale)
