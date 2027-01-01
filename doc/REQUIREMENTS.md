@@ -1263,3 +1263,26 @@ This document must be updated with every commit. See `AGENTS.md` for the full up
 - mdb-sql-server-impl/doc/REQUIREMENTS.md — the 21 wire tests, the two
   production fixes (DmlResult row count in CommandComplete tags;
   startup/malformed-frame hardening), test count 33 → 54
+
+## Commit: coverage climb #2 — mdb-sql-bridge in-module tests (2027-01-01)
+
+### Changes
+- Coverage climb target #2 (ledger: `doc/plans/coverage/WIP_COVERAGE.md`):
+  36 in-module tests added to `mdb-sql-bridge` (distributed cluster,
+  predicate push-down, DDL bridge); the module's LINE coverage 44.3 % →
+  70.1 %, all nine previously zero-coverage classes now measured in-module.
+- Coverage floors ratcheted in root `build.gradle.kts`: `mdb-sql-bridge`
+  40 % → 70 %, aggregate 55 % → 70 % (71.8 % measured; next-lower 5 %
+  steps).
+- Test count 432 → 468 (root README badge + Testing table).
+
+### Verification
+- `./gradlew :mdb-sql-bridge:test -PenableCoverage=true jacocoTestReport` +
+  `:jacocoCoverageGate` — gate PASS (bridge 70.1 / 70, server-impl 74.4 / 70,
+  aggregate 71.8 / 70).
+- `mvn clean test` — 468 / 0 / 0.
+- `./gradlew clean test` — all modules green.
+
+### Submodule references
+- mdb-sql-bridge/doc/REQUIREMENTS.md — the 36 tests, the
+  MdbPredicateTranslator operator/encode-order fix, test count 93 → 129

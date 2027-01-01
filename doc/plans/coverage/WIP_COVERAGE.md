@@ -64,6 +64,20 @@ measurements: server-impl 6.3 % → 73.9 % → floor 5 → 70; aggregate 29.7 % 
 floor 40). This is the planned climb (climb target #1), not a scope
 change.
 
+Re-measurement (coverage climb #2, 2027-01-01): 36 in-module tests added to
+`mdb-sql-bridge` — `DistributedSqlNodeTest` (7; 1-master + 1-remote cluster
+on ephemeral ports via `DialectEngineFactory.distributed`, incl.
+remote→master delta propagation), `MdbPredicateTranslatorTest` (17; the
+push-down translation contract, standalone — the translator has no
+production callers yet), `MdbDdlBridgeTest` (12; schema-change relay +
+after-DDL reconciliation). All nine previously zero-coverage classes are now
+measured in-module (the distributed set, `MdbDdlBridge`,
+`MdbPredicateTranslator`). New measurements: bridge 44.3 % → 70.1 % → floor
+40 → 70; aggregate 55.8 % → 71.8 % → floor 55 → 70 (next-lower 5 % steps).
+Note: the bridge floor carries thin headroom (0.1 pt) — if CI variance flips
+the gate, the fix is pin tests for the timing-dependent lines, never
+lowering the floor.
+
 ## Gate skip policy
 
 | category | modules | behaviour |
@@ -92,6 +106,9 @@ required at baseline.
   wire tests — scripted-channel session cycles, transport lifecycle,
   real-socket server), aggregate 25 → 55 (55.8 %). Bridge unchanged
   (44.3 % / floor 40).
+- 2027-01-01 — climb #2: bridge 40 → 70 (70.1 % measured; 36 in-module tests:
+  distributed cluster, predicate push-down, DDL bridge), aggregate 55 → 70
+  (71.8 %).
 
 ## Climb targets (for future sessions — coverage is the task list)
 
@@ -102,11 +119,17 @@ required at baseline.
    (port 0), `MdbSqlServer` over a real socket. Writing the tests surfaced
    two production fixes (DmlResult row count in CommandComplete tags;
    startup/malformed-frame hardening) — see the module's doc/REQUIREMENTS.md.
-2. **mdb-sql-bridge (40 %)** — distributed classes
-   (`DistributedSqlNode`, remote stores) are covered only by
-   `DistributedSqlTest` (external module); predicate-translation paths
-   (`MdbPredicateTranslator`) have no callers — either wire them (root
-   ARCHITECTURE limitation #1) or unit-test them standalone.
+2. **mdb-sql-bridge (40 %)** — DONE 2027-01-01 (climb #2; floor 40 → 70,
+   70.1 % measured): in-module `DistributedSqlNodeTest` (1-master + 1-remote
+   cluster via `DialectEngineFactory.distributed`), `MdbPredicateTranslatorTest`
+   (standalone contract tests — still no production callers; wiring remains
+   root ARCHITECTURE limitation #1), `MdbDdlBridgeTest` (also zero-coverage
+   at baseline, unreferenced — pinned standalone). One production fix on the
+   way: the translator validated the operator only AFTER encoding the
+   literal (`LIKE 'a%'` on a numeric column threw `NumberFormatException`
+   instead of returning empty) — see the module's doc/REQUIREMENTS.md.
+   Remaining gap to 80 %: the partially-covered classes (TrackingTable,
+   MdbSqlDatabase, the remote-store tx paths) — next climb candidate.
 3. **mdb-nosql-bridge (unmeasurable in-module)** — either add a thin
    in-module test suite (serializer + tracking) so the module can carry a
    floor, or keep it skipped and document the external-suite coverage in

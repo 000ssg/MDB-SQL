@@ -40,3 +40,11 @@ networking code — that lives in `mdb-sql-server-impl`.
 Unit tests are in-module (`src/test/java/ssg/mdb/sql/bridge/`); end-to-end
 coverage lives in `mdb-sql-integration`. Tests use
 `InMemoryFragmentStore` — volatile MDB storage, no filesystem setup.
+Exception: `DistributedSqlNodeTest` runs a real 1-master + 1-remote cluster
+(`FileFragmentStore`-backed stores in `@TempDir`, real sockets on ephemeral
+ports; the master needs a FREE PORT PAIR because the coordination port is
+`port() + 1`). Master-side reads of propagated deltas must use a FRESH
+engine per read — `MdbBackedSchema` caches the `TrackingTable` per engine
+instance (stale-cache trap). `MdbPredicateTranslatorTest` and
+`MdbDdlBridgeTest` pin the two unreferenced classes (root ARCHITECTURE
+limitation #1) standalone.

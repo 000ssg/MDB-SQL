@@ -50,3 +50,41 @@ and [doc/ARCHITECTURE.md](ARCHITECTURE.md).
   instantiated factory with `factory.create*Engine()`); replaced with the
   real static API (`oltp` / `olap` / `streaming` / `mixed` over the storage
   primitives).
+
+## Commit: coverage climb #2 — in-module distributed / predicate / DDL-bridge tests (2027-01-01)
+
+### Changes
+- Coverage: the module measured 44.3 % because nine classes had zero
+  in-module coverage (the distributed set, `MdbDdlBridge`,
+  `MdbPredicateTranslator`) — the distributed path was only exercised
+  externally by `mdb-sql-integration`'s `DistributedSqlTest`. Per climb
+  target #2 in `doc/plans/coverage/WIP_COVERAGE.md`, 36 in-module tests were
+  added:
+  - `DistributedSqlNodeTest` (7) — a 1-master + 1-remote cluster via
+    `DialectEngineFactory.distributed` on ephemeral ports (port pair for the
+    coordination port): role/component wiring per role, master DDL/DML/SELECT
+    round-trip, remote→master delta propagation (INSERT, multiple inserts,
+    master-side UPDATE), remote VACUUM rejection, close. Propagation reads
+    use a FRESH master engine per poll: `MdbBackedSchema` caches the
+    `TrackingTable` per engine instance, so an engine created before the
+    remote insert would keep reading its stale table (this mirrors the wire
+    flow, where every client connection gets its own session engine).
+  - `MdbPredicateTranslatorTest` (17) — the push-down translation contract
+    (comparison ops, reversed operand order, AND branch selection, BETWEEN,
+    non-pushable forms). The translator still has no production callers
+    (root ARCHITECTURE limitation #1); these tests pin it for the later
+    wiring.
+  - `MdbDdlBridgeTest` (12) — schema-change relay (`onTableCreated/Dropped`,
+    `onColumnAdded/Dropped`, incl. the `MdbBackedSchema` lazy-load variant)
+    and after-DDL reconciliation (`interceptDdlResult`). The bridge is
+    likewise unreferenced; pinned standalone.
+- Production fix found while writing the tests: `MdbPredicateTranslator`
+  resolved the operator only AFTER encoding the literal, so a
+  non-pushable operator with an unencodable literal (e.g. `LIKE 'a%'` on a
+  numeric column) threw `NumberFormatException` instead of returning
+  `Optional.empty()` — the operator is now resolved first, and the
+  `unsupportedOperator` test pins it.
+- Test count 93 → 129 (module README badge + root Testing table).
+- Coverage: 44.3 % → 70.1 % LINE; floor 40 % → 70 % (next-lower 5 % step).
+  The floor carries thin headroom (0.1 pt); a variance flake would be fixed
+  with pin tests, never by lowering the floor.

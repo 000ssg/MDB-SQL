@@ -1,7 +1,7 @@
 ![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
 ![Maven 3.9+](https://img.shields.io/badge/Maven-3.9%2B-C71A36?logo=apachemaven)
 ![Gradle 9.6+](https://img.shields.io/badge/Gradle-9.6%2B-02303A?logo=gradle)
-![Tests 432](https://img.shields.io/badge/tests-432-brightgreen)
+![Tests 468](https://img.shields.io/badge/tests-468-brightgreen)
 ![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
 
 # MDB-SQL
@@ -617,7 +617,7 @@ dependencies {
 
 | Module | Tests | Focus |
 |--------|------:|-------|
-| mdb-sql-bridge | 93 | TrackingTable, type conversions, schema adapter, transactions, engine factory, interop smoke |
+| mdb-sql-bridge | 129 | TrackingTable, type conversions, schema adapter, transactions, engine factory, interop smoke, distributed cluster, predicate push-down, DDL bridge |
 | mdb-sql-server-impl | 54 | PG wire type mapping, wire protocol (scripted channel + real socket), transport + server lifecycle |
 | mdb-sql-integration | 50 | DDL/DML, SELECT, OLAP, multi-dialect, partial fragments, network, PG wire |
 | mdb-sql-integration (distributed) | 7 | Master/remote cluster, delta propagation, VACUUM, roles |
@@ -629,7 +629,7 @@ dependencies {
 | mdb-nosql-integration (compliance) | 46 | Cross-dialect: MongoDb (15), Cassandra (14), DialectDifferences (17) |
 | mdb-nosql-integration (persistence) | 17 | SimpleJson, serializer, tracking IDs, commitAll, reload |
 | mdb-nosql-integration (benchmark) | 9 | 10k insert, filter query, aggregation, commitAll timing |
-| **Total** | **432** | |
+| **Total** | **468** | |
 
 Testing stack: **JUnit 5**, **AssertJ**.
 

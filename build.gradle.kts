@@ -205,12 +205,12 @@ tasks.register("resolveTestRuntime") {
 // mdb-nosql-integration) and is skipped like a contract-only module.
 // History: doc/plans/coverage/WIP_COVERAGE.md.
 val coverageFloors: Map<String, Double> = mapOf(
-    "mdb-sql-bridge" to 0.40,             // baseline 44.3 % (Phase 5: 14 interop execs moved to mdb-sql-interop-tests)
+    "mdb-sql-bridge" to 0.70,             // coverage climb #2: 70.1 % with in-module distributed/predicate/DDL-bridge tests
     "mdb-sql-server-impl" to 0.70         // coverage climb #1: 73.9 % with in-module wire tests (scripted channel + real socket)
 )
 // Aggregate floor ratcheted at the unify_0_2_0 baseline over the in-scope
 // modules (bridge + server-impl); raise toward 0.80 as module floors climb.
-val coverageAggregateFloor = 0.55
+val coverageAggregateFloor = 0.70
 val coverageFloorOverride = findProperty("coverageFloorOverride")?.toString()?.toDoubleOrNull()
 
 tasks.register("jacocoCoverageGate") {
