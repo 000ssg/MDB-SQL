@@ -66,6 +66,11 @@ subprojects {
             excludeTags("integration")
         }
         maxParallelForks = 1
+        // Explicit worker heap (Gradle default is 512m — the full suite builds
+        // a PEX dialect engine + MDB stores per test and OOMs at the tail under
+        // that; mirrors lego-flow `ciTestHeap` / MDB `mdbTestHeap`).
+        maxHeapSize = (findProperty("mdbSqlTestHeap") as String?) ?: "1g"
+        jvmArgs("-XX:+HeapDumpOnOutOfMemoryError", "-XX:HeapDumpPath=build/")
         dependsOn(tasks.named("jar"))
         // CI build-once design (lego-flow D-33/D-34, hardened): a Test
         // task's results are never stored in OR restored from the build
@@ -201,11 +206,11 @@ tasks.register("resolveTestRuntime") {
 // History: doc/plans/coverage/WIP_COVERAGE.md.
 val coverageFloors: Map<String, Double> = mapOf(
     "mdb-sql-bridge" to 0.40,             // baseline 44.3 % (Phase 5: 14 interop execs moved to mdb-sql-interop-tests)
-    "mdb-sql-server-impl" to 0.05         // baseline 6.3 % — wire/session paths are covered by mdb-sql-integration, not in-module
+    "mdb-sql-server-impl" to 0.70         // coverage climb #1: 73.9 % with in-module wire tests (scripted channel + real socket)
 )
 // Aggregate floor ratcheted at the unify_0_2_0 baseline over the in-scope
 // modules (bridge + server-impl); raise toward 0.80 as module floors climb.
-val coverageAggregateFloor = 0.25
+val coverageAggregateFloor = 0.55
 val coverageFloorOverride = findProperty("coverageFloorOverride")?.toString()?.toDoubleOrNull()
 
 tasks.register("jacocoCoverageGate") {

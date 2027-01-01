@@ -27,9 +27,22 @@ delegated to the bridge.
   without updating both `PgWireSession` and `MdbSqlServerConfig`.
 - **`PgTypeMapper` is the single OID mapping** — MDB `ColumnType` → PostgreSQL
   OID and value (de)serialization live there, not in the session.
+- **Never allocate from a client-controlled length** — the declared startup
+  length is validated (8..8192 bytes) before the payload is consumed, the
+  startup payload is ALWAYS consumed (even on an unsupported version), and
+  `messageLoop` caps frame payloads at 10 MiB — a malformed frame replies an
+  error and terminates the session. A failed startup ends the session after
+  the error response (real PG closes the connection).
+- **An OOM is an `Error`** — `run()` catches `Exception`; a thread that
+  throws an `Error` dies silently. The length guards above exist because a
+  misread/garbage length used to OOM the session thread.
 
 ## Test Patterns
 
-Unit: `PgTypeMapperTest` (in-module). Wire-protocol-level coverage lives in
-`mdb-sql-integration` (`NetworkTransportTest`, `PgWireProtocolTest`, using the
-`MinimalPgClient` hand-rolled PG client). Tests bind port 0 (ephemeral).
+In-module: `PgTypeMapperTest` (OID mapping), `PgWireSessionTest` (the wire
+v3 state machine over a scripted `DataChannel` — no socket),
+`BlockingTransportTest` (transport lifecycle, port 0), `MdbSqlServerTest`
+(server over a real TCP socket — the `SocketDataChannel` fast path).
+End-to-end wire coverage also lives in `mdb-sql-integration`
+(`NetworkTransportTest`, `PgWireProtocolTest`, using the `MinimalPgClient`
+hand-rolled PG client). Tests bind port 0 (ephemeral).

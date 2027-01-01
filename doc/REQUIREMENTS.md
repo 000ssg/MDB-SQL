@@ -1230,3 +1230,36 @@ This document must be updated with every commit. See `AGENTS.md` for the full up
 ### Submodule references
 - mdb-sql-bridge/doc/REQUIREMENTS.md — Phase 7 entry: README factory sample fixed
 - mdb-sql-integration/doc/REQUIREMENTS.md — Phase 7 entry: README prose + samples fixed
+
+## Commit: coverage climb #1 — mdb-sql-server-impl in-module wire tests (2027-01-01)
+
+### Changes
+- Coverage climb target #1 (ledger: `doc/plans/coverage/WIP_COVERAGE.md`):
+  21 in-module wire tests added to `mdb-sql-server-impl`; the module's LINE
+  coverage 6.3 % → 73.9 %.
+- Global changes:
+  - Test worker heap — root `build.gradle.kts` sets an explicit Gradle
+    test-worker heap (`-PmdbSqlTestHeap`, default 1 g, plus
+    `-XX:+HeapDumpOnOutOfMemoryError`) for every module's Test task: the
+    512 m default was tight for a suite that builds a PEX dialect engine +
+    MDB stores per test (mirrors lego-flow `ciTestHeap` / MDB
+    `mdbTestHeap`).
+  - Coverage floors ratcheted in root `build.gradle.kts`:
+    `mdb-sql-server-impl` 5 % → 70 %, aggregate 25 % → 55 % (55.8 %
+    measured; next-lower 5 % steps). Bridge unchanged (44.3 % / floor 40).
+- Test count 411 → 432 (root README badge + Testing table; the
+  `mdb-sql-integration` row also corrected 45 → 50 to the measured
+  per-class counts).
+
+### Verification
+- `./gradlew clean test -PenableCoverage=true jacocoTestReport
+  jacocoCoverageGate` — BUILD SUCCESSFUL; gate PASS (bridge 44.3 / 40,
+  server-impl 73.9 / 70, aggregate 55.8 / 55; skips: mdb-nosql-bridge "no
+  in-module tests", the three test-only modules).
+- `mvn clean test` — 432 / 0 / 0.
+- `./gradlew clean test` — all modules green.
+
+### Submodule references
+- mdb-sql-server-impl/doc/REQUIREMENTS.md — the 21 wire tests, the two
+  production fixes (DmlResult row count in CommandComplete tags;
+  startup/malformed-frame hardening), test count 33 → 54

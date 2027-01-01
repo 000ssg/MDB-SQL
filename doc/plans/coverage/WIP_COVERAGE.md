@@ -54,6 +54,16 @@ measurements: bridge 44.3 % → floor 40; aggregate 29.7 % → floor 25
 variance flake — the "never lower the floor" rule covers variance, not
 scope changes.
 
+Re-measurement (coverage climb #1, 2027-01-01): 21 in-module tests added to
+`mdb-sql-server-impl` — `PgWireSession` cycles over a scripted `DataChannel`
+(13), `BlockingTransport` lifecycle on port 0 (6), `MdbSqlServer` over a real
+socket (2) — so the module now measures the wire/session state machine
+itself, not just the type mapper (see the scope note above). New
+measurements: server-impl 6.3 % → 73.9 % → floor 5 → 70; aggregate 29.7 % →
+55.8 % → floor 25 → 55 (next-lower 5 % steps). Bridge unchanged (44.3 % /
+floor 40). This is the planned climb (climb target #1), not a scope
+change.
+
 ## Gate skip policy
 
 | category | modules | behaviour |
@@ -78,14 +88,20 @@ required at baseline.
 - 2026-12-31 — re-baselined (Phase 5): bridge 45 → 40, aggregate 30 → 25.
   The 14 interop execs moved to `mdb-sql-interop-tests` shrank the bridge's
   in-module scope (45.11 % → 44.3 %); one smoke test stayed in the module.
+- 2027-01-01 — climb #1: server-impl 5 → 70 (73.9 % measured; 21 in-module
+  wire tests — scripted-channel session cycles, transport lifecycle,
+  real-socket server), aggregate 25 → 55 (55.8 %). Bridge unchanged
+  (44.3 % / floor 40).
 
 ## Climb targets (for future sessions — coverage is the task list)
 
-1. **mdb-sql-server-impl (6 %)** — add in-module wire tests:
-   `PgWireSession` handshake/simple-query/extended-query cycles against a
-   scripted `DataChannel` (no socket needed), transport lifecycle tests for
-   `BlockingTransport` (port 0). This is the single biggest floor-climb
-   lever.
+1. **mdb-sql-server-impl (6 %)** — DONE 2027-01-01 (climb #1; floor 5 → 70,
+   73.9 % measured): in-module wire tests added — `PgWireSession`
+   handshake/simple-query/extended-query cycles against a scripted
+   `DataChannel` (no socket needed), `BlockingTransport` lifecycle tests
+   (port 0), `MdbSqlServer` over a real socket. Writing the tests surfaced
+   two production fixes (DmlResult row count in CommandComplete tags;
+   startup/malformed-frame hardening) — see the module's doc/REQUIREMENTS.md.
 2. **mdb-sql-bridge (40 %)** — distributed classes
    (`DistributedSqlNode`, remote stores) are covered only by
    `DistributedSqlTest` (external module); predicate-translation paths
