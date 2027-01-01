@@ -207,8 +207,8 @@ mvn install -DskipTests
   ratcheted baseline floors in root `build.gradle.kts` `coverageFloors`),
   aggregate floor in the same file; missing exec data hard-fails.
   `mdb-sql-benchmarks` / `mdb-sql-demos` are OUT of the floor; test-only
-  modules (`*-integration`, `mdb-sql-interop-tests`) and `mdb-nosql-bridge`
-  (suite lives in mdb-nosql-integration) are skipped with a log line.
+  modules (`*-integration`, `mdb-sql-interop-tests`) are skipped with a log
+  line.
 - Floors are ratchets calibrated to the measurement with a variance margin.
   Raise a module's floor in `build.gradle.kts` `coverageFloors` once its
   coverage climbs. A zero-headroom floor plus CI timing variance flips the

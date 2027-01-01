@@ -42,6 +42,12 @@
             <groupId>ssg</groupId>
             <artifactId>pex-nosql-dialect-cassandra</artifactId>
         </dependency>
+        <!-- InMemoryFragmentStore for in-module tests (lives in MDB's server module) -->
+        <dependency>
+            <groupId>ssg</groupId>
+            <artifactId>mdb-server-java</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

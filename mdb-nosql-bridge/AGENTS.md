@@ -24,3 +24,15 @@ with MongoDB and Cassandra dialects) onto MDB fragment storage.
 - **Fragment key layout** — collections live at
   `"" / namespace / nosql_<collection> / _data / 0`; do not change the layout
   without updating the serializer.
+
+## Test Patterns
+
+In-module unit tests live in `src/test/java/ssg/mdb/nosql/bridge/`
+(`SimpleJsonTest`, `MdbCollectionSerializerTest`,
+`TrackingNoSqlCollectionTest`, `NoSqlDialectFactoryTest`); the full NoSQL
+feature matrix (CRUD, operators, aggregation, persistence, compliance) lives
+in `mdb-nosql-integration`. All tests use `InMemoryFragmentStore` — volatile
+MDB storage, no filesystem setup. `MdbCollectionSerializerTest` pins the
+exact byte layout (big-endian lengths — the `ByteBuffer` default) and the
+`_id`-is-not-in-the-JSON-slot contract; keep it in sync with any layout
+change.

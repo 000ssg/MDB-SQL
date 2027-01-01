@@ -1,7 +1,7 @@
 ![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
 ![Maven 3.9+](https://img.shields.io/badge/Maven-3.9%2B-C71A36?logo=apachemaven)
 ![Gradle 9.6+](https://img.shields.io/badge/Gradle-9.6%2B-02303A?logo=gradle)
-![Tests 468](https://img.shields.io/badge/tests-468-brightgreen)
+![Tests 504](https://img.shields.io/badge/tests-504-brightgreen)
 ![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
 
 # MDB-SQL
@@ -619,6 +619,7 @@ dependencies {
 |--------|------:|-------|
 | mdb-sql-bridge | 129 | TrackingTable, type conversions, schema adapter, transactions, engine factory, interop smoke, distributed cluster, predicate push-down, DDL bridge |
 | mdb-sql-server-impl | 54 | PG wire type mapping, wire protocol (scripted channel + real socket), transport + server lifecycle |
+| mdb-nosql-bridge | 36 | SimpleJson, fragment byte layout, modified-`_id` tracking, dialect factory (Mongo + Cassandra) |
 | mdb-sql-integration | 50 | DDL/DML, SELECT, OLAP, multi-dialect, partial fragments, network, PG wire |
 | mdb-sql-integration (distributed) | 7 | Master/remote cluster, delta propagation, VACUUM, roles |
 | mdb-sql-integration (temp namespace) | 10 | CREATE TEMP TABLE, cleanup, FK guard, dialect variants |
@@ -629,7 +630,7 @@ dependencies {
 | mdb-nosql-integration (compliance) | 46 | Cross-dialect: MongoDb (15), Cassandra (14), DialectDifferences (17) |
 | mdb-nosql-integration (persistence) | 17 | SimpleJson, serializer, tracking IDs, commitAll, reload |
 | mdb-nosql-integration (benchmark) | 9 | 10k insert, filter query, aggregation, commitAll timing |
-| **Total** | **468** | |
+| **Total** | **504** | |
 
 Testing stack: **JUnit 5**, **AssertJ**.
 

@@ -26,8 +26,9 @@ runs instead. Consequences at baseline:
   state machine (`PgWireSession`, transports) is exercised by
   `mdb-sql-integration` (`PgWireProtocolTest`, `NetworkTransportTest`), so
   the module reads 6.3 %.
-- `mdb-nosql-bridge` has no in-module tests at all — its whole suite lives in
-  `mdb-nosql-integration` — so it cannot be measured in-module.
+- `mdb-nosql-bridge` had no in-module tests at baseline (its feature suite
+  lives in `mdb-nosql-integration`) — coverage climb #3 added the in-module
+  serializer/tracking/factory suite, so the module is measured in-module now.
 
 ## Baseline (unify_0_2_0, JDK 25, JaCoCo 0.8.14)
 
@@ -78,12 +79,27 @@ Note: the bridge floor carries thin headroom (0.1 pt) — if CI variance flips
 the gate, the fix is pin tests for the timing-dependent lines, never
 lowering the floor.
 
+Re-measurement (coverage climb #3, 2027-01-01): 36 in-module tests added to
+`mdb-nosql-bridge` — `SimpleJsonTest` (11; scalar/collection/escape
+round-trips + malformed-input contract), `MdbCollectionSerializerTest`
+(6; document ↔ raw-fragment byte layout incl. the exact-length walk and the
+`_id`-is-not-in-the-JSON-slot contract), `TrackingNoSqlCollectionTest`
+(14; modified-`_id` tracking over insert/update/replace/delete + the
+partial-fragment analysis threshold), `NoSqlDialectFactoryTest` (5; engine
+creation per dialect + persist → load over a shared `InMemoryFragmentStore`).
+The module leaves the skip list and joins the in-scope set. New
+measurements: nosql-bridge unmeasurable → 92.1 % → floor 90 (next-lower 5 %
+step); aggregate over the now-3 in-scope modules 71.8 % → 75.7 % → floor
+70 → 75 (next-lower 5 % step; server-impl re-measured at 74.4 %). Note:
+the aggregate floor carries thin headroom (0.7 pt) — if CI variance flips
+the gate, the fix is pin tests, never lowering the floor.
+
 ## Gate skip policy
 
 | category | modules | behaviour |
 |----------|---------|-----------|
 | test-only | mdb-sql-integration, mdb-nosql-integration, mdb-sql-interop-tests | no production classes — the report is empty by design; gate logs `SKIPPED — test-only module (no production classes)` |
-| no in-module tests | mdb-nosql-bridge | production code tested from mdb-nosql-integration; gate logs `SKIPPED — no in-module tests` — a missing report WITH test results still hard-fails (exec wiring broken) |
+| no in-module tests | _(none — mdb-nosql-bridge left this category in climb #3)_ | if it reappears, the gate logs `SKIPPED — no in-module tests`; a missing report WITH test results hard-fails (exec wiring broken) |
 | out of scope | mdb-sql-benchmarks, mdb-sql-demos | performance/demo modules; excluded from the floor |
 
 ## Pin tests
@@ -109,6 +125,9 @@ required at baseline.
 - 2027-01-01 — climb #2: bridge 40 → 70 (70.1 % measured; 36 in-module tests:
   distributed cluster, predicate push-down, DDL bridge), aggregate 55 → 70
   (71.8 %).
+- 2027-01-01 — climb #3: nosql-bridge unmeasurable → 90 (92.1 % measured;
+  36 in-module tests: JSON serializer, fragment layout, tracking, dialect
+  factory), aggregate 70 → 75 over the now-3 in-scope modules (75.7 %).
 
 ## Climb targets (for future sessions — coverage is the task list)
 
@@ -130,7 +149,11 @@ required at baseline.
    instead of returning empty) — see the module's doc/REQUIREMENTS.md.
    Remaining gap to 80 %: the partially-covered classes (TrackingTable,
    MdbSqlDatabase, the remote-store tx paths) — next climb candidate.
-3. **mdb-nosql-bridge (unmeasurable in-module)** — either add a thin
-   in-module test suite (serializer + tracking) so the module can carry a
-   floor, or keep it skipped and document the external-suite coverage in
-   its doc/REQUIREMENTS.md.
+3. **mdb-nosql-bridge (unmeasurable in-module)** — DONE 2027-01-01
+   (climb #3; unmeasurable → floor 90, 92.1 % measured): thin in-module
+   suite added — `SimpleJsonTest`, `MdbCollectionSerializerTest`,
+   `TrackingNoSqlCollectionTest`, `NoSqlDialectFactoryTest`. The full
+   NoSQL feature matrix remains in `mdb-nosql-integration`. One doc fix on
+   the way: the serializer javadoc claimed a little-endian layout, but the
+   code uses the `ByteBuffer` default (big-endian) — the layout-contract
+   test now pins the actual order.

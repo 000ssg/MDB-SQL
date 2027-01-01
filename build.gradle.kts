@@ -201,16 +201,15 @@ tasks.register("resolveTestRuntime") {
 // -PcoverageFloorOverride=0.90
 // Scope: Java modules only — `mdb-sql-benchmarks` (performance measurements,
 // not correctness tests) and `mdb-sql-demos` (usage examples) are out of
-// scope; `mdb-nosql-bridge` carries no in-module tests (its suite lives in
-// mdb-nosql-integration) and is skipped like a contract-only module.
-// History: doc/plans/coverage/WIP_COVERAGE.md.
+// scope. History: doc/plans/coverage/WIP_COVERAGE.md.
 val coverageFloors: Map<String, Double> = mapOf(
     "mdb-sql-bridge" to 0.70,             // coverage climb #2: 70.1 % with in-module distributed/predicate/DDL-bridge tests
-    "mdb-sql-server-impl" to 0.70         // coverage climb #1: 73.9 % with in-module wire tests (scripted channel + real socket)
+    "mdb-sql-server-impl" to 0.70,        // coverage climb #1: 73.9 % with in-module wire tests (scripted channel + real socket)
+    "mdb-nosql-bridge" to 0.90            // coverage climb #3: 92.1 % with in-module serializer/tracking/factory tests
 )
-// Aggregate floor ratcheted at the unify_0_2_0 baseline over the in-scope
-// modules (bridge + server-impl); raise toward 0.80 as module floors climb.
-val coverageAggregateFloor = 0.70
+// Aggregate floor over the in-scope modules (bridge + server-impl +
+// nosql-bridge); raise toward 0.80 as module floors climb.
+val coverageAggregateFloor = 0.75
 val coverageFloorOverride = findProperty("coverageFloorOverride")?.toString()?.toDoubleOrNull()
 
 tasks.register("jacocoCoverageGate") {
@@ -240,7 +239,8 @@ tasks.register("jacocoCoverageGate") {
             //    mdb-nosql-integration) — its tests cover OTHER modules' code,
             //    which is measured in those modules' own in-module runs
             //  - no in-module tests: production code tested from another
-            //    module (mdb-nosql-bridge — suite lives in mdb-nosql-integration)
+            //    module (none currently — mdb-nosql-bridge gained its
+            //    in-module suite in coverage climb #3)
             //  - otherwise: exec wiring broke — hard-fail
             fun classifyAndSkip(): Boolean {
                 when {

@@ -1286,3 +1286,32 @@ This document must be updated with every commit. See `AGENTS.md` for the full up
 ### Submodule references
 - mdb-sql-bridge/doc/REQUIREMENTS.md — the 36 tests, the
   MdbPredicateTranslator operator/encode-order fix, test count 93 → 129
+
+## Commit: coverage climb #3 — mdb-nosql-bridge in-module tests (2027-01-01)
+
+### Changes
+- Coverage climb target #3 (ledger: `doc/plans/coverage/WIP_COVERAGE.md`):
+  36 in-module tests added to `mdb-nosql-bridge` (SimpleJson, fragment byte
+  layout, modified-`_id` tracking, dialect factory). The module leaves the
+  gate's "no in-module tests" skip category and joins the in-scope set.
+- Coverage floors ratcheted in root `build.gradle.kts`: `mdb-nosql-bridge`
+  new floor 90 % (92.1 % measured), aggregate 70 % → 75 % (75.7 % over the
+  now-3 in-scope modules; next-lower 5 % steps).
+- Test-scope dependency `ssg:mdb-server-java` added to `mdb-nosql-bridge`
+  (both reactors) for `InMemoryFragmentStore`.
+- Test count 468 → 504 (root README badge + Testing table; module badge
+  0 → 36).
+- Doc fix: `MdbCollectionSerializer` javadoc claimed little-endian; the code
+  uses the `ByteBuffer` default (big-endian) — corrected.
+
+### Verification
+- `./gradlew test -PenableCoverage=true` + `jacocoTestReport
+  jacocoCoverageGate` — gate PASS (nosql-bridge 92.1 / 90, bridge 70.1 / 70,
+  server-impl 74.4 / 70, aggregate 75.7 / 75; skips: the three test-only
+  modules).
+- `mvn clean test` — 504 / 0 / 0.
+- `./gradlew clean test` — all modules green.
+
+### Submodule references
+- mdb-nosql-bridge/doc/REQUIREMENTS.md — the 36 tests, the coverage policy
+  flip (floor 0.90), the byte-order doc fix, test count 0 → 36

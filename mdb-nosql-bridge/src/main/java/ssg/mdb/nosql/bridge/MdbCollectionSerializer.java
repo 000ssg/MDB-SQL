@@ -12,7 +12,7 @@ import java.util.Map;
  * Serializes/deserializes a NoSQL collection's documents to/from a raw byte array
  * suitable for storage in an MDB fragment.
  *
- * <p>Binary layout (little-endian):
+ * <p>Binary layout (big-endian — the {@link ByteBuffer} default):
  * <pre>
  * [4 bytes] count of documents
  * for each document:
