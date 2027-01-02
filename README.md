@@ -1,14 +1,14 @@
 ![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
 ![Maven 3.9+](https://img.shields.io/badge/Maven-3.9%2B-C71A36?logo=apachemaven)
 ![Gradle 9.6+](https://img.shields.io/badge/Gradle-9.6%2B-02303A?logo=gradle)
-![Tests 281](https://img.shields.io/badge/tests-281-brightgreen)
+![Tests 504](https://img.shields.io/badge/tests-504-brightgreen)
 ![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
 
 # MDB-SQL
 
 MDB-SQL is a multi-module Java project that bridges **MDB** (a columnar Java/C++ database engine) with **PEX-SQL** (an in-memory SQL engine with dialects and OLAP support). It enables **PostgreSQL wire-protocol SQL access** to MDB-backed data, with support for OLTP, OLAP, streaming, and multi-dialect SQL. Both **Maven** and **Gradle** build systems are supported.
 
-> **Architecture and design details**: [CODE_OVERVIEW.md](doc/CODE_OVERVIEW.md)
+> **Architecture and design details**: [doc/ARCHITECTURE.md](doc/ARCHITECTURE.md)
 
 ---
 
@@ -161,10 +161,12 @@ flowchart LR
 |--------|----------|-------------|
 | **mdb-sql-bridge** | `ssg:mdb-sql-project-bridge` | Core bridge: TrackingTable, MdbBackedSchema, engine factory, type conversions, DDL bridge |
 | **mdb-sql-server-impl** | `ssg:mdb-sql-project-server` | PostgreSQL wire protocol v3 TCP server, per-connection session handler, type mapper |
-| **mdb-sql-integration** | `ssg:mdb-sql-integration` | Integration tests: DDL/DML, SELECT, OLAP, multi-dialect |
-| **mdb-sql-benchmarks** | `ssg:mdb-sql-benchmarks` | JFR-based benchmarks: engine variants, dialect comparison, query complexity ladder |
-| **mdb-nosql-bridge** | `ssg:mdb-nosql-bridge` | MDB-backed NoSQL engine: TrackingNoSqlCollection, MdbNoSqlDatabase, MdbCollectionSerializer, SimpleJson serializer |
-| **mdb-nosql-integration** | `ssg:mdb-nosql-integration` | NoSQL integration tests: MongoDB, Cassandra, persistence, compliance (114 tests) |
+| **mdb-sql-integration** | `ssg:mdb-sql-project-integration` | Integration tests: DDL/DML, SELECT, OLAP, multi-dialect |
+| **mdb-sql-benchmarks** | (not published) | JFR-based benchmarks: engine variants, dialect comparison, query complexity ladder |
+| **mdb-nosql-bridge** | `ssg:mdb-nosql-project-bridge` | MDB-backed NoSQL engine: TrackingNoSqlCollection, MdbNoSqlDatabase, MdbCollectionSerializer, SimpleJson serializer |
+| **mdb-nosql-integration** | `ssg:mdb-nosql-project-integration` | NoSQL integration tests: MongoDB, Cassandra, persistence, compliance |
+| **mdb-sql-demos** | (not published) | Usage examples and scenario demonstrations (`DemoRunner`) |
+| **mdb-sql-interop-tests** | (not published) | Opt-in interop cells: PEX ↔ MDB ↔ MDB-SQL pipeline, per-dialect SQL, OLAP/mixed (run-interop CI job) |
 
 ---
 
@@ -219,17 +221,22 @@ dependencies {
 Create an OLTP engine backed by MDB and execute SQL:
 
 ```java
+import ssg.mdb.server.InMemoryFragmentStore;
+import ssg.mdb.server.FileTableDescriptorStore;
 import ssg.mdb.sql.bridge.DialectEngineFactory;
-import ssg.mdb.api.MdbNamespace;
+import ssg.pex.sql.dialects.DialectDatabase;
 
-// Set up MDB namespace (use InMemoryNamespace for tests)
-MdbNamespace namespace = new InMemoryMdbNamespace();
+import java.nio.file.Files;
 
-// Create a factory for this namespace
-var factory = new DialectEngineFactory(namespace);
+// Obtain MDB storage components (a temp dir is enough to get started)
+var store = new InMemoryFragmentStore();
+var descriptors = new FileTableDescriptorStore(Files.createTempDirectory("mdb-desc-"));
+var basePath = Files.createTempDirectory("mdb-data-");
 
-// Create an OLTP engine (standard SQL with MDB storage)
-try (var db = factory.createOltpEngine()) {
+// Create an OLTP engine (standard SQL with MDB storage, PostgreSQL dialect)
+try (var db = DialectEngineFactory.oltp(
+        store, descriptors, null, basePath, "public",
+        DialectDatabase.DialectType.POSTGRESQL)) {
     // DDL
     db.execute("CREATE TABLE employees (id INTEGER, name VARCHAR(100), dept VARCHAR(50))");
 
@@ -248,7 +255,8 @@ try (var db = factory.createOltpEngine()) {
 Use the OLAP engine for window functions, CTEs, and multi-dimensional aggregation:
 
 ```java
-try (var db = factory.createOlapEngine()) {
+// Same `store` / `descriptors` / `basePath` as above
+try (var db = DialectEngineFactory.olap(store, descriptors, null, basePath, "olap_ns")) {
     db.execute("CREATE TABLE sales (id INT, region VARCHAR(20), amount INT)");
     db.execute("INSERT INTO sales VALUES (1, 'East', 100)");
     db.execute("INSERT INTO sales VALUES (2, 'East', 200)");
@@ -286,10 +294,10 @@ try (var db = factory.createOlapEngine()) {
 Access Oracle, MySQL, or PostgreSQL dialect features:
 
 ```java
-import ssg.mdb.sql.bridge.MdbDialectDatabase;
 import ssg.pex.sql.dialects.DialectDatabase.DialectType;
 
-try (var db = factory.createDialectEngine(DialectType.POSTGRESQL)) {
+// Same `store` / `descriptors` / `basePath` as above — one engine per dialect
+try (var db = DialectEngineFactory.oltp(store, descriptors, null, basePath, "pg_ns", DialectType.POSTGRESQL)) {
     db.execute("CREATE TABLE products (id INT, name VARCHAR(100), price DOUBLE)");
     db.execute("INSERT INTO products VALUES (1, 'Widget', 9.99)");
 
@@ -303,7 +311,7 @@ try (var db = factory.createDialectEngine(DialectType.POSTGRESQL)) {
     db.execute("SELECT name, price::INT FROM products WHERE name ILIKE '%widget%'");
 }
 
-try (var db = factory.createDialectEngine(DialectType.ORACLE)) {
+try (var db = DialectEngineFactory.oltp(store, descriptors, null, basePath, "oracle_ns", DialectType.ORACLE)) {
     db.execute("CREATE TABLE emp (id INT, name VARCHAR(50), mgr_id INT)");
     // Oracle CONNECT BY hierarchical query
     db.execute("SELECT * FROM emp CONNECT BY PRIOR id = mgr_id START WITH mgr_id IS NULL");
@@ -317,17 +325,22 @@ Get all engine types sharing one MDB namespace:
 
 ```java
 import ssg.mdb.sql.bridge.MdbEngineSet;
+import ssg.pex.sql.dialects.DialectDatabase.DialectType;
 
-MdbEngineSet engines = factory.createEngineSet();
+// All three flavours share one store over separate namespaces
+MdbEngineSet engines = DialectEngineFactory.mixed(
+        store, descriptors, null, basePath,
+        "oltp_ns", "olap_ns", "stream_ns",
+        DialectType.POSTGRESQL);
 
 // Use OLTP for writes
-try (var oltp = engines.oltpEngine()) {
+try (var oltp = engines.oltp()) {
     oltp.execute("CREATE TABLE orders (id INT, status VARCHAR(20), amount DOUBLE)");
     oltp.execute("INSERT INTO orders VALUES (1, 'NEW', 99.99)");
 }
 
 // Use OLAP for analytics on the same data
-try (var olap = engines.olapEngine()) {
+try (var olap = engines.olap()) {
     var result = olap.execute("""
         SELECT status, SUM(amount) AS total,
                RANK() OVER (ORDER BY SUM(amount) DESC) AS rank
@@ -457,19 +470,24 @@ See [`doc/DISTRIBUTED.md`](doc/DISTRIBUTED.md) for full architecture documentati
 |-------|------|---------|-------------|
 | `host` | `String` | `"localhost"` | TCP bind address |
 | `port` | `int` | `5432` | TCP listen port |
-| `namespace` | `MdbNamespace` | required | MDB namespace to serve |
-| `engineType` | `EngineType` | `OLTP` | Engine variant (OLTP, OLAP, DIALECT_*, MIXED) |
-| `maxConnections` | `int` | `100` | Maximum concurrent connections |
-| `queryTimeoutMs` | `long` | `30_000` | Per-query timeout in milliseconds |
+| `defaultDialect` | `DialectDatabase.DialectType` | `POSTGRESQL` | SQL dialect applied to client sessions |
+| `olapEnabled` | `boolean` | `false` | Enable OLAP (window functions, CTEs) on the wire |
+| `streamingEnabled` | `boolean` | `false` | Enable the streaming engine |
+| `defaultNamespace` | `String` | `"public"` | MDB namespace to serve |
+| `fragmentStore` | `FragmentStore` | required | MDB fragment storage |
+| `descriptorStore` | `TableDescriptorStore` | required | MDB `TableDescriptor` persistence |
+| `txManager` | `TransactionManager` | `null` | MDB transaction manager |
+| `basePath` | `Path` | required | Filesystem base path for the schema view |
+| `clusterConfig` | `ClusterConfig` | `null` (standalone) | Cluster topology for distributed mode |
 
 ```java
 MdbSqlServerConfig config = MdbSqlServerConfig.builder()
     .host("0.0.0.0")
     .port(15432)
-    .namespace(namespace)
-    .engineType(EngineType.OLAP)
-    .maxConnections(50)
-    .queryTimeoutMs(60_000L)
+    .olapEnabled(true)
+    .fragmentStore(store)
+    .descriptorStore(descriptors)
+    .basePath(basePath)
     .build();
 ```
 
@@ -480,7 +498,7 @@ MdbSqlServerConfig config = MdbSqlServerConfig.builder()
 
 ### Prerequisites
 
-- **JDK 24**
+- **JDK 25**
 - **Maven 3.9+** or **Gradle 8.14+** (Gradle wrapper included — no separate install needed)
 - MDB and PEX artifacts installed in local Maven repository (`mvn install` in those projects first)
 
@@ -533,7 +551,7 @@ mvn test -pl mdb-sql-bridge
 
 MDB-SQL now supports MongoDB and Cassandra dialect NoSQL databases backed by MDB
 fragment storage. The `mdb-nosql-bridge` module wraps PEX NoSQL with MDB persistence;
-`mdb-nosql-integration` provides 114 integration tests.
+`mdb-nosql-integration` provides 118 integration tests.
 
 See [`doc/NOSQL_COMPLIANCE.md`](doc/NOSQL_COMPLIANCE.md) for the full feature support matrix.
 
@@ -542,6 +560,7 @@ See [`doc/NOSQL_COMPLIANCE.md`](doc/NOSQL_COMPLIANCE.md) for the full feature su
 ```java
 import ssg.mdb.nosql.bridge.NoSqlDialectFactory;
 import ssg.pex.nosql.Document;
+import ssg.pex.nosql.dialects.NoSqlDialect;
 import ssg.pex.nosql.dialects.mongodb.MongoQuery;
 import ssg.pex.nosql.dialects.mongodb.MongoUpdate;
 
@@ -598,17 +617,20 @@ dependencies {
 
 | Module | Tests | Focus |
 |--------|------:|-------|
-| mdb-sql-integration | 36 | DDL/DML, SELECT, OLAP, multi-dialect, network, PG wire |
+| mdb-sql-bridge | 129 | TrackingTable, type conversions, schema adapter, transactions, engine factory, interop smoke, distributed cluster, predicate push-down, DDL bridge |
+| mdb-sql-server-impl | 55 | PG wire type mapping, wire protocol (scripted channel + real socket), transport + server lifecycle |
+| mdb-nosql-bridge | 36 | SimpleJson, fragment byte layout, modified-`_id` tracking, dialect factory (Mongo + Cassandra) |
+| mdb-sql-integration | 50 | DDL/DML, SELECT, OLAP, multi-dialect, partial fragments, network, PG wire |
 | mdb-sql-integration (distributed) | 7 | Master/remote cluster, delta propagation, VACUUM, roles |
 | mdb-sql-integration (temp namespace) | 10 | CREATE TEMP TABLE, cleanup, FK guard, dialect variants |
-| mdb-sql-integration (dialect compliance) | 83 | Full dialect matrix: DDL, DML, Upsert, OLAP, FK, dialect differences |
+| mdb-sql-integration (dialect compliance) | 83 | Full dialect matrix: DDL (24), DML (24), FK (8), OLAP (16), Upsert (5), dialect differences (6) |
 | mdb-sql-benchmarks | 17 | Engine variants, dialect comparison, temp table throughput, partial fragments |
 | mdb-nosql-integration | 26 | MongoDB CRUD, query operators, update operators, aggregation pipeline, persistence |
 | mdb-nosql-integration (Cassandra) | 20 | DDL, DML, SELECT WHERE, prepared statements, batch CQL, persistence |
-| mdb-nosql-integration (compliance) | 42 | Cross-dialect: MongoDb (15), Cassandra (14), DialectDifferences (13) |
+| mdb-nosql-integration (compliance) | 46 | Cross-dialect: MongoDb (15), Cassandra (14), DialectDifferences (17) |
 | mdb-nosql-integration (persistence) | 17 | SimpleJson, serializer, tracking IDs, commitAll, reload |
 | mdb-nosql-integration (benchmark) | 9 | 10k insert, filter query, aggregation, commitAll timing |
-| **Total** | **281** | |
+| **Total** | **504** | |
 
 Testing stack: **JUnit 5**, **AssertJ**.
 
@@ -621,68 +643,33 @@ All integration tests use `InMemoryFragmentStore` for volatile MDB storage — n
 
 ```
 MDB-SQL/
-  pom.xml                      ← Maven root
-  build.gradle.kts             ← Gradle root
-  settings.gradle.kts          ← Gradle module declarations
-  gradle.properties            ← Gradle version pins
-  gradlew                      ← Gradle wrapper script
-  gradle/wrapper/
-    gradle-wrapper.jar
-    gradle-wrapper.properties
-  .gitignore
-  README.md
-  REQUIREMENTS.md
-  doc/COMPLIANCE.md
-  CLAUDE.md
+  pom.xml                      Maven root (8 modules)
+  build.gradle.kts             Gradle root (8 modules)
+  settings.gradle.kts          Gradle module declarations
+  gradle.properties            version pins (siblings, JUnit, AssertJ, SLF4J)
+  gradlew                      Gradle wrapper
+  AGENTS.md / CLAUDE.md        development guide (symlink)
+  PROGRESS.md                  live effort status (unify_0_2_0)
   doc/
-    MDB_SQL.plan
-    DISTRIBUTED.md
-  costs/
-    BUILD_COST_REPORT.md
-  mdb-sql-bridge/
-    pom.xml
-    build.gradle.kts
-    README.md
-    src/main/java/ssg/mdb/sql/bridge/
-      TrackingTable.java
-      MdbBackedSchema.java
-      MdbSqlDatabase.java
-      MdbDialectDatabase.java
-      OlapMdbDatabase.java
-      StreamingMdbDatabase.java
-      MdbEngineSet.java
-      DialectEngineFactory.java
-      SqlTypeConversions.java
-      MdbSchemaAdapter.java
-      MdbDdlBridge.java
-      MdbPredicateTranslator.java
-      SqlTransaction.java
-      DistributedSqlNode.java
-      DistributedSqlTransactionManager.java
-      TxAwareRemoteFragmentStore.java
-      AutoMaterializingFragmentStore.java
-      RemoteTransactionManager.java
-      RemoteAutoCommitRowStore.java
-  mdb-sql-server-impl/
-    pom.xml
-    build.gradle.kts
-    README.md
-    src/main/java/ssg/mdb/sql/server/
-      MdbSqlServer.java
-      PgWireSession.java
-      MdbSqlServerConfig.java
-      PgTypeMapper.java
-  mdb-sql-integration/
-    pom.xml
-    build.gradle.kts
-    README.md
-    src/test/java/ssg/mdb/sql/integration/
-      IntegrationTestBase.java
-      DdlDmlBasicTest.java
-      SelectQueryTest.java
-      OlapTest.java
-      DialectTest.java
+    ARCHITECTURE.md            project architecture (module split + design decisions)
+    COMPLIANCE.md              SQL dialect compliance matrix + pinned spec references
+    NOSQL_COMPLIANCE.md        NoSQL dialect compliance matrix
+    DISTRIBUTED.md             distributed architecture guide
+    BENCHMARK_RESULTS.md       benchmark measurements and analysis
+    RELEASE_PROCEDURE.md       release procedure
+    REQUIREMENTS.md            append-only requirements history
+    DOCUMENTATION_PRINCIPLES.md  documentation tiering/ownership rule set
+    plans/                     effort plans + WIP ledgers
+  <module>/                    every leaf module:
+    README.md                  overview + badges (Tests badge = count home)
+    AGENTS.md / CLAUDE.md      module notes (symlink)
+    pom.xml / build.gradle.kts dual-reactor build (demos: Gradle only)
+    doc/ARCHITECTURE.md        module architecture
+    doc/REQUIREMENTS.md        append-only module history
+    src/
 ```
+
+The per-module class maps live in each module's `doc/ARCHITECTURE.md`.
 
 ---
 

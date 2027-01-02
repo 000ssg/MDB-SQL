@@ -8,5 +8,7 @@ dependencies {
     implementation("ssg:mdb-server-java:${property("mdbVersion")}")
     implementation("ssg:pex-nosql-core:${property("pexVersion")}")
     implementation("ssg:pex-nosql-dialects:${property("pexVersion")}")
+    implementation("ssg:pex-nosql-dialect-mongodb:${property("pexVersion")}")
+    implementation("ssg:pex-nosql-dialect-cassandra:${property("pexVersion")}")
 
 }

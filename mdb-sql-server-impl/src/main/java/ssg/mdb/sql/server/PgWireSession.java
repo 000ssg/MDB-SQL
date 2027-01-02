@@ -6,8 +6,8 @@ import ssg.mdb.sql.bridge.MdbDialectDatabase;
 import ssg.mdb.sql.bridge.DialectEngineFactory;
 import ssg.pex.result.Result;
 import ssg.pex.sql.dbms.Row;
-import ssg.pex.sql.dbms.result.QueryResult;
 import ssg.pex.sql.dbms.result.DmlResult;
+import ssg.pex.sql.dbms.result.QueryResult;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -39,6 +39,12 @@ public class PgWireSession implements Runnable {
 
     // Protocol version 3.0 = (3 << 16) | 0
     private static final int PROTOCOL_VERSION_3 = 196608;
+
+    // Startup packets are short (key=value\0 params); real PG caps them at 8 KiB.
+    private static final int MAX_STARTUP_LENGTH = 8192;
+    // Cap for framed in-session messages (real PG: FLEXIBLE_MESSAGE_LENGTH).
+    // The declared length is client-controlled — never allocate from it unchecked.
+    private static final int MAX_MESSAGE_PAYLOAD = 10 * 1024 * 1024;
 
     // Transaction states
     private enum TxState { IDLE, IN_TRANSACTION, FAILED }
@@ -95,8 +101,11 @@ public class PgWireSession implements Runnable {
                     config.defaultNamespace(), config.defaultDialect());
             sqlDatabase = dialectDatabase.mdbDatabase();
 
-            handleStartup();
-            messageLoop();
+            // A failed startup (unsupported version / bad length) ends the
+            // session — real PG replies an error and closes the connection.
+            if (handleStartup()) {
+                messageLoop();
+            }
         } catch (IOException e) {
             if (channel.isOpen()) {
                 LOG.log(Level.WARNING, "Session error", e);
@@ -115,7 +124,12 @@ public class PgWireSession implements Runnable {
     // Startup phase
     // -------------------------------------------------------------------------
 
-    private void handleStartup() throws IOException {
+    /**
+     * @return true if the startup handshake succeeded and the session may
+     *         enter the message loop; false if the session must terminate
+     *         (an error response has been sent)
+     */
+    private boolean handleStartup() throws IOException {
         int length = in.readInt();          // total message length (includes itself)
         int version = in.readInt();
 
@@ -128,16 +142,26 @@ public class PgWireSession implements Runnable {
             version = in.readInt();
         }
 
-        if (version != PROTOCOL_VERSION_3) {
-            sendErrorResponse("08P01", "Unsupported protocol version: " + version);
-            return;
+        if (length < 8 || length > MAX_STARTUP_LENGTH) {
+            // Declared length is untrusted — do NOT try to consume it.
+            sendErrorResponse("08P01", "Invalid startup packet length: " + length);
+            out.flush();
+            return false;
         }
 
-        // Read startup parameters (key=value\0 pairs, terminated by \0)
+        // Read startup parameters (key=value\0 pairs, terminated by \0).
+        // ALWAYS consumed — even on an unsupported version — so the stream
+        // stays aligned (a leftover payload would be misread as messages).
         int payloadLen = length - 8; // already consumed 4+4
         byte[] payload = new byte[payloadLen];
         in.readFully(payload);
         // parameters are null-terminated strings; we don't need them for trust auth
+
+        if (version != PROTOCOL_VERSION_3) {
+            sendErrorResponse("08P01", "Unsupported protocol version: " + version);
+            out.flush();
+            return false;
+        }
 
         // Authentication OK
         sendAuthOk();
@@ -156,6 +180,7 @@ public class PgWireSession implements Runnable {
 
         sendReadyForQuery();
         out.flush();
+        return true;
     }
 
     // -------------------------------------------------------------------------
@@ -169,7 +194,16 @@ public class PgWireSession implements Runnable {
 
             int msgLen = in.readInt(); // includes itself
             int payloadLen = msgLen - 4;
-            byte[] payload = new byte[Math.max(0, payloadLen)];
+            if (payloadLen < 0 || payloadLen > MAX_MESSAGE_PAYLOAD) {
+                // Malformed frame (misaligned stream or hostile client) — the
+                // stream is desynchronized; terminate instead of allocating
+                // from an untrusted length or reading past the script.
+                LOG.warning("Malformed message length " + msgLen + " - terminating session");
+                sendErrorResponse("08P01", "Malformed message length: " + msgLen);
+                out.flush();
+                return;
+            }
+            byte[] payload = new byte[payloadLen];
             if (payloadLen > 0) in.readFully(payload);
 
             switch ((char) msgType) {
@@ -212,7 +246,7 @@ public class PgWireSession implements Runnable {
                     }
                     sendCommandComplete(buildCommandTag(trimmed, qr.rows().size()));
                 } else if (result.isSuccess()) {
-                    sendCommandComplete(buildCommandTag(trimmed, 0));
+                    sendCommandComplete(buildCommandTag(trimmed, affectedRows(result)));
                 } else {
                     sendErrorResponse("42000", result.error().message());
                 }
@@ -224,6 +258,11 @@ public class PgWireSession implements Runnable {
 
         sendReadyForQuery();
         out.flush();
+    }
+
+    /** Row count for a DML CommandComplete tag (0 for non-DML results). */
+    private static int affectedRows(Result<Object> result) {
+        return result.value() instanceof DmlResult dml ? dml.affectedRows() : 0;
     }
 
     // -------------------------------------------------------------------------
@@ -323,7 +362,7 @@ public class PgWireSession implements Runnable {
                     }
                     sendCommandComplete(buildCommandTag(trimmed, qr.rows().size()));
                 } else if (result.isSuccess()) {
-                    sendCommandComplete(buildCommandTag(trimmed, 0));
+                    sendCommandComplete(buildCommandTag(trimmed, affectedRows(result)));
                 } else {
                     sendErrorResponse("42000", result.error().message());
                 }

@@ -1,5 +1,10 @@
 # mdb-sql-server — PostgreSQL Wire Protocol Server
 
+![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
+![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
+![Tests 55](https://img.shields.io/badge/tests-55-brightgreen)
+![License MIT](https://img.shields.io/badge/license-MIT-green)
+
 PostgreSQL wire protocol v3 TCP server for MDB-SQL. Enables any PostgreSQL-compatible
 client (psql, JDBC, pgAdmin, DBeaver) to connect to an MDB-backed SQL engine.
 
@@ -7,7 +12,7 @@ The networking layer is abstracted behind `NetworkTransport`, with two built-in
 implementations: `BlockingTransport` (default, pure NIO + virtual threads) and
 `LegoFlowTransport` (lego-flow service lifecycle integration).
 
-> **Architecture and design details**: [CODE_OVERVIEW.md](doc/CODE_OVERVIEW.md)
+> **Architecture and design details**: [ARCHITECTURE.md](doc/ARCHITECTURE.md)
 
 ---
 

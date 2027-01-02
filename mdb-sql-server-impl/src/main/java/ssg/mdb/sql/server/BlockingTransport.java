@@ -34,6 +34,7 @@ public class BlockingTransport implements NetworkTransport {
 
     private final String host;
     private final int requestedPort;
+    private final ServerSocketChannel preBound;
 
     private volatile boolean running = false;
     private ServerSocketChannel serverChannel;
@@ -49,6 +50,26 @@ public class BlockingTransport implements NetworkTransport {
     public BlockingTransport(String host, int port) {
         this.host = host;
         this.requestedPort = port;
+        this.preBound = null;
+    }
+
+    /**
+     * Constructs a {@code BlockingTransport} that adopts an already-bound
+     * server channel. {@link #start} uses the channel as-is — it opens and
+     * binds nothing — and {@link #port} reports the channel's bound port.
+     * <p>
+     * Use this when the port must be secured <em>before</em> the transport is
+     * created: on Windows, just-freed ephemeral ports are recycled to the next
+     * socket that binds port 0, so a probe-then-bind sequence can lose the
+     * port between the probe and the bind.
+     *
+     * @param preBoundChannel an already-bound server channel (blocking mode,
+     *     {@code SO_REUSEADDR} set); closed by {@link #stop}
+     */
+    public BlockingTransport(ServerSocketChannel preBoundChannel) {
+        this.host = null;
+        this.requestedPort = 0;
+        this.preBound = preBoundChannel;
     }
 
     /** {@inheritDoc} */
@@ -57,10 +78,14 @@ public class BlockingTransport implements NetworkTransport {
         if (running) {
             throw new IllegalStateException("Transport is already running");
         }
-        serverChannel = ServerSocketChannel.open();
-        serverChannel.configureBlocking(true);
-        serverChannel.socket().setReuseAddress(true);
-        serverChannel.bind(new InetSocketAddress(host, requestedPort));
+        if (preBound != null) {
+            serverChannel = preBound;
+        } else {
+            serverChannel = ServerSocketChannel.open();
+            serverChannel.configureBlocking(true);
+            serverChannel.socket().setReuseAddress(true);
+            serverChannel.bind(new InetSocketAddress(host, requestedPort));
+        }
         LOG.info("BlockingTransport listening on " + serverChannel.getLocalAddress());
 
         executor = Executors.newVirtualThreadPerTaskExecutor();

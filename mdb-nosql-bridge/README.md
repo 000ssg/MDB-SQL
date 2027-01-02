@@ -1,10 +1,15 @@
 # mdb-nosql-bridge
 
+![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
+![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
+![Tests 36](https://img.shields.io/badge/tests-36-brightgreen)
+![License MIT](https://img.shields.io/badge/license-MIT-green)
+
 Bridge module connecting the MDB fragment store to the PEX NoSQL engine (`pex-nosql-core` +
 `pex-nosql-dialects`). Provides MDB-backed persistence for in-memory NoSQL collections and
 exposes MongoDB and Cassandra dialect databases backed by durable MDB storage.
 
-> **Architecture and design details**: see `doc/CODE_OVERVIEW.md` at the project root.
+> **Architecture and design details**: see `doc/ARCHITECTURE.md` at the project root.
 
 ---
 

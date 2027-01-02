@@ -864,3 +864,526 @@ This document must be updated with every commit. See `AGENTS.md` for the full up
 - Every commit adds a `## Commit:` section with Original Request, Reformulated Requirements, Design Decisions, Implementation Details, and Test Coverage.
 - Every new commit section gets an `<a id="commit-..."></a>` anchor and a TOC entry.
 - Project Statistics are updated after each commit.
+
+## Commit: unify_0_2_0 — Phase 1 (structure & docs) (2026-12-31)
+
+### Changes (global — structure & docs)
+- **Root `AGENTS.md`** — rewritten to the sibling-project (PEX/MDB/root
+  lego-flow) guide shape: Project Purpose, Module Overview (7 modules),
+  Key Interfaces, Code Organization (RowStore rule, Result monad, row-ID
+  contract, type mapping, SLF4J, builders), Testing (categories, naming,
+  commands), Requirements Documentation (ownership rule), Standard Module
+  Structure + Documentation Scoping + Format Rules, Build System Consistency
+  (dual reactor, sibling artifact pins `0.2.0-SNAPSHOT`, published
+  artifactId overrides, demos Gradle-only), Coverage Policy (current:
+  Maven-only profile + report-only CI gate; real-gate target noted), Testing
+  Guidelines for CI Reliability (anti-patterns, structural rules, Final
+  Verification Protocol — `--rerun-tasks` still required until the build-once
+  port lands `outputs.cacheIf { false }`), CI Behavior (current pipeline),
+  Documentation & Graphics Guidelines (Mermaid required). Dropped: cost
+  tracking, TOC maintenance, "Last Updated" dates, volatile status section.
+- **Root `REQUIREMENTS.md` → `doc/REQUIREMENTS.md`** (move; legacy entries
+  untouched, new entries append at the bottom in the sibling commit-based
+  format).
+- **NEW `PROGRESS.md`** — live effort status (frozen after Phase 7).
+- **NEW `doc/DOCUMENTATION_PRINCIPLES.md`** — cloned from the sibling
+  projects, appendix instantiated for MDB-SQL (flat 7-module set; sibling
+  projects are external pinned dependencies, not modules).
+- **NEW `doc/plans/`** — `unify_0_2_0-PLAN.md` + `unify_0_2_0-WIP.md`
+  (decisions D-1…D-4, baseline, phase checklists).
+- **Per module (7):** NEW `AGENTS.md` + `CLAUDE.md` symlink
+  (bridge/server-impl/integration/benchmarks/nosql-bridge/nosql-integration/
+  demos) — module purpose + invariants + test patterns, root-guide reference.
+- **CODE_OVERVIEW → ARCHITECTURE** (5 files: root `doc/` + 4 modules
+  bridge/server-impl/integration/benchmarks): renamed `doc/CODE_OVERVIEW.md`
+  → `doc/ARCHITECTURE.md`; ASCII maps/flows → tables + Mermaid; per-suite
+  test counts dropped (README `Tests` badge is the count home); "Test
+  Coverage Summary" / "Current Statistics" (stale counts) removed from root;
+  "Inconsistencies, Inefficiencies, and Ambiguities" → "Known Limitations
+  and Open Proposals"; cross-references updated.
+- **NEW `doc/` for `mdb-nosql-bridge` + `mdb-nosql-integration`**
+  (ARCHITECTURE.md + REQUIREMENTS.md seeded — the two modules with no doc/
+  tier at all).
+- **`doc/COMPLIANCE.md`** — new "Pinned Spec References" section (D-4):
+  sibling artifact pins (`ssg:mdb`/`ssg:pex`/`ssg:lego-flow-wamp`
+  0.2.0-SNAPSHOT, resolution order, CI sibling-install) + standard references
+  (PG wire v3; SQL dialect surface = PEX dialect grammars with PEX
+  doc/COMPLIANCE.md as the standard's home; NoSQL surface =
+  pex-nosql-dialects, home doc/NOSQL_COMPLIANCE.md). Run-narrative sections
+  ("Test Results (last run)", "Change History") removed — history lives here.
+- **READMEs** — NEW `mdb-sql-benchmarks/README.md` +
+  `mdb-sql-demos/README.md` (the two modules without READMEs); badge block
+  added to the 5 existing module READMEs (count values provisional —
+  refreshed by the fresh full-suite run in Phase 4); root README:
+  CODE_OVERVIEW → ARCHITECTURE link, Module Layout table (7 modules incl.
+  demos, published artifact names corrected, per-suite count removed),
+  Project Structure tree aligned to the current layout.
+
+### Verification
+- Structural check (per doc/DOCUMENTATION_PRINCIPLES.md §6): all 7 modules
+  now carry README.md + AGENTS.md + CLAUDE.md symlink + doc/ARCHITECTURE.md
+  (+ doc/REQUIREMENTS.md for the nosql pair seeded here); root doc tier
+  complete (ARCHITECTURE, COMPLIANCE + spec section, NOSQL_COMPLIANCE,
+  DISTRIBUTED, BENCHMARK_RESULTS, RELEASE_PROCEDURE, REQUIREMENTS,
+  DOCUMENTATION_PRINCIPLES, plans/).
+- No remaining `CODE_OVERVIEW` references in current-state docs (legacy
+  REQUIREMENTS history and the plan/WIP ledgers excepted).
+- Code untouched — no build/test run needed for a docs-only commit.
+
+### REFERENCES (module entries)
+- mdb-sql-bridge/doc/REQUIREMENTS.md — (created in Phase 4 with the test-coverage policy; this structural change is recorded in the root entry)
+- mdb-nosql-bridge/doc/REQUIREMENTS.md — Phase 1 module doc tier entry
+- mdb-nosql-integration/doc/REQUIREMENTS.md — Phase 1 module doc tier entry
+
+## Commit: unify_0_2_0 — Phase 2 (build & deps) (2026-12-31)
+
+### Changes (global — build system)
+- **`gradle.properties`** — `mdbSqlVersion=0.2.0-SNAPSHOT`; the root
+  `build.gradle.kts` now reads it (`version = property("mdbSqlVersion")`
+  instead of the hardcoded literal). Publish exclusion renamed
+  `skipPublishProjects` → `nonPublishedProjects` (sibling naming) and
+  gains `mdb-sql-demos` (the demos build file always claimed to be
+  excluded from publishing; the mechanism was missing).
+- **Reactor consistency** — `mdb-sql-demos` joined the Maven reactor:
+  NEW `mdb-sql-demos/pom.xml` (deps mirrored 1:1 from its Gradle build);
+  root POM `dependencyManagement` gained `pex-base` and `slf4j-simple`
+  (version-less dep rule — a missing entry fails the whole reactor load).
+  Both reactors now list the same 7 modules; benchmarks + demos are in
+  both but not published.
+- **Sibling re-publish** — PEX + MDB (their `unify_0_2_0` branches) and
+  lego-flow (`master`) re-published to the local Maven repository
+  (mavenLocal held artifacts from weeks earlier — the old PEX in
+  particular no longer matches the current module topology).
+- **PEX dialect topology (D-5)** — the upgraded PEX split the dialect
+  layer into per-dialect modules; the shared `pex-sql-dialects` no
+  longer registers dialects at runtime (first fresh run failed with
+  "No SqlDialect registered for ORACLE/MSSQL/MYSQL/POSTGRESQL"). Every
+  declaration site (both reactors: bridge/server-impl/integration/
+  benchmarks + nosql-bridge/nosql-integration/demos poms and Gradle
+  builds; root POM `dependencyManagement`) keeps the shared artifact
+  (the `DialectDatabase` API) and adds the concrete
+  `pex-sql-dialect-{postgresql,mysql,oracle,mssql}` (all four — the
+  bridge factory serves any dialect) and `pex-nosql-dialect-{mongodb,
+  cassandra}`. Pins unchanged (0.2.0-SNAPSHOT) — topology adaptation,
+  not a pin change.
+- Root AGENTS.md Build System Consistency + demos doc tier synced to the
+  new reactor/publish facts (both reactors, not published).
+
+### Verification
+- `mvn clean test` — BUILD SUCCESS, all 8 reactor entries (7 modules +
+  root): bridge 107, server-impl 33, integration 150, benchmarks 17,
+  nosql-bridge 0, nosql-integration 118, demos 0 — **425 run / 0
+  failures / 0 errors** (fresh run after the dialect dep fix).
+- `./gradlew clean test` — BUILD SUCCESSFUL, identical per-module totals
+  (**425 / 0 / 0**) — dual-reactor parity on the upgraded sibling
+  artifacts.
+- README badge counts (Phase 1 seed values) are provisional until the
+  Phase 4 refresh — the fresh per-module counts above are the reference.
+
+## Commit: unify_0_2_0 — Phase 3 (coverage policy) (2026-12-31)
+
+### Changes (global — build system + coverage policy)
+- **Real Gradle coverage gate** (lego-flow/PEX/MDB pattern, cloned into
+  root `build.gradle.kts`): JaCoCo 0.8.14 attaches ONLY with
+  `-PenableCoverage=true` (normal builds pay zero instrumentation cost);
+  per-module `jacocoTestReport` (XML required); root
+  `jacocoCoverageGate` task enforces per-module LINE floors
+  (`coverageFloors`, 80 % default) + aggregate floor, with
+  `-PcoverageFloorOverride` escape hatch; missing exec data hard-fails.
+- **Baseline** (fresh run 2026-12-31) → ratcheted floors:
+  `mdb-sql-bridge` 45.11 % → 45; `mdb-sql-server-impl` 6.27 % → 5;
+  AGGREGATE 30.2 % → 30 (2 in-scope modules).
+- **Gate skip semantics** (classified, logged — the sibling gate silently
+  dropped empty reports): test-only modules (`mdb-sql-integration`,
+  `mdb-nosql-integration` — no `src/main`, report empty by design) and
+  `mdb-nosql-bridge` (production code, zero in-module tests — suite lives
+  in `mdb-nosql-integration`) are skipped with a reason line; benchmarks
+  + demos are out of scope; anything else missing a report with test
+  results present is a hard failure.
+- **Format-bug fix vs the cloned gate** — the sibling failure-message
+  branches use `String.format("%0f", …)`, which throws
+  `MissingFormatWidthException` (Java's `0` flag requires an explicit
+  width) the first time the gate actually fails. Both MDB-SQL copies of
+  that branch now use `%3.0f` (the sibling projects carry the latent bug
+  — their baselines are green, so the branch never executes; noted for a
+  follow-up).
+- **NEW `doc/plans/coverage/WIP_COVERAGE.md`** — ledger: policy,
+  measurement-scope note (in-module tests measure in-module code; the
+  `*-integration` suites cover the bridge/server code externally),
+  baseline table, skip policy, pin-test audit, climb targets.
+- **Pin-test audit** — N/A at baseline: bridge + server-impl main code
+  contain no timing-flipping branches (0 hits for
+  `currentTimeMillis|nanoTime|Instant.now|Duration|timeout|Thread.sleep|
+  deadline|stale`); recorded in the ledger.
+- Root AGENTS.md Coverage Policy updated to the live gate.
+
+### Verification
+- `./gradlew clean test -PenableCoverage=true jacocoTestReport
+  jacocoCoverageGate` (fresh): per-module lines 45.1 % (45 ok) / 6.3 %
+  (5 ok); AGGREGATE 30.2 % (30 ok); skips logged with reasons;
+  `coverage-gate: PASS`; suite 425 / 0 / 0 (same totals as the Phase 2
+  run).
+- Gate-failure path exercised deliberately (default 80 % floors before
+  the ratchet): the below-floor message renders correctly with the fixed
+  format.
+
+## Commit: unify_0_2_0 — Phase 4 (testing) (2026-12-31)
+
+### Changes (global — testing & docs)
+- **Fresh full suite (both reactors, siblings from local Maven)** —
+  `mvn clean test` + `./gradlew clean test --rerun-tasks`: bridge 107,
+  server-impl 33, integration 150, benchmarks 17, nosql-bridge 0,
+  nosql-integration 118, demos 0 — **425 / 0 / 0** in each reactor (dual-
+  reactor parity).
+- **Badge refresh** (Phase 1 seed values → fresh counts): root 281→425;
+  bridge 92→107; integration 153→150; benchmarks 13→17; nosql-integration
+  114→118 (server-impl 33, nosql-bridge 0, demos 0 unchanged). The root
+  README Testing table was rebuilt with per-suite numbers and gained the
+  missing in-module unit rows (bridge 107, server-impl 33); the stale counts
+  in `doc/RELEASE_PROCEDURE.md` and the nosql-integration README (114/281)
+  updated to 118/425.
+- **Latch-based audit** (all 5 `Thread.sleep` sites in the reactor): 1 fix —
+  the readiness `Thread.sleep(150)` in `DistributedSqlTest` removed (the
+  master's coordination port is bound synchronously inside
+  `MdbSqlServer.start()`; `RemoteNodeAcceptor` binds before returning — the
+  sleep was a misleading leftover). Compliant as-is: the two 50 ms poll
+  intervals in `DistributedSqlTest` (deadline-bounded loops — the prescribed
+  pattern) and the two heap-sampling pauses in `BenchmarkBase` (after
+  `System.gc()`, not async waits).
+- **Per-module test-coverage policy entries** — each module's
+  `doc/REQUIREMENTS.md` now carries the module's coverage-policy line (floor
+  + skip reason, per the gate) and its Phase 1/Phase 2 history. Five module
+  files created (bridge, server-impl, integration, benchmarks, demos); the
+  two existing nosql module files appended. `mdb-sql-demos/doc/` completed
+  (NEW `doc/ARCHITECTURE.md` + `doc/REQUIREMENTS.md`) — every module now
+  carries the full standard doc set (demos exception: no `doc/COMPLIANCE.md`,
+  no tests).
+
+### Verification
+- `mvn clean test` — BUILD SUCCESS, 425 run / 0 failures / 0 errors
+- `./gradlew clean test --rerun-tasks` — BUILD SUCCESSFUL, identical
+  per-module totals (425 / 0 / 0)
+- `DistributedSqlTest` after the sleep removal — 7/7 green (targeted
+  re-run)
+
+### REFERENCES (module entries)
+- mdb-sql-bridge/doc/REQUIREMENTS.md — Phase 1 + Phase 2 (D-5) + Phase 4 coverage-policy entries (file created here)
+- mdb-sql-server-impl/doc/REQUIREMENTS.md — Phase 1 + Phase 2 (D-5) + Phase 4 coverage-policy entries (file created here)
+- mdb-sql-integration/doc/REQUIREMENTS.md — Phase 1 + Phase 2 (D-5) + Phase 4 (coverage policy + latch-audit fix) (file created here)
+- mdb-sql-benchmarks/doc/REQUIREMENTS.md — Phase 1 + Phase 2 (D-5) + Phase 4 (out of scope + audit) (file created here)
+- mdb-sql-demos/doc/REQUIREMENTS.md — Phase 1 + Phase 2 (reactor + D-5) + Phase 4 (doc tier completed + out of scope) (file created here)
+- mdb-nosql-bridge/doc/REQUIREMENTS.md — Phase 2 (D-5) + Phase 4 (skip: no in-module tests) entries
+- mdb-nosql-integration/doc/REQUIREMENTS.md — Phase 2 (D-5) + Phase 4 (test-only skip) entries
+
+## Commit: unify_0_2_0 — Phase 5 (interop) (2026-12-31)
+
+### Changes (global — new module + interop docs)
+- **NEW `mdb-sql-interop-tests` module** (decision D-2; named per the
+  repo's module-prefix convention) — opt-in interop cells for the PEX ↔
+  MDB ↔ MDB-SQL pipeline, in-process, no external services (unlike RWAMP's
+  Docker-backed interop-wamp group):
+  - Cells moved from `mdb-sql-bridge`'s `InteroperabilityTest`:
+    `BridgeRoundTripInteropTest` (3 tests), `MultiDialectInteropTest`
+    (12 = 3 tests × 4 dialects), `OlapInteropTest` (3 tests).
+  - **Smoke-cell decision**: `fullPipeline_createTableInsertSelect` stays
+    in the bridge as the one in-build smoke test so the normal build always
+    checks the contract; the full cell set is opt-in.
+  - **Wire cell intentionally NOT added** — PG wire v3 coverage lives
+    in-build in `mdb-sql-integration` (`PgWireProtocolTest`,
+    `NetworkTransportTest`); the interop module's value is validating the
+    sibling-implementation contract, not duplicating in-build coverage.
+  - **Cell expansion**: `multiDialect_joinRoundTrip` — JOIN × 4 dialects
+    (joins were previously exercised only on POSTGRESQL).
+- **Opt-in gating** in the module's own build files (Gradle:
+  `compileTestJava`/`Test` enabled only with `-PskipInteropTests=false`;
+  Maven: surefire `skipInteropTests=true` by default, install/deploy
+  skipped) — a plain `./gradlew test` / `mvn test` never compiles or runs
+  it; dual-reactor include (settings.gradle.kts + root pom),
+  `nonPublishedProjects` entry, test-only (no `src/main`, `Jar` disabled).
+- **NEW `doc/ci-groups.md`** — group `interop-sql` (JUnit `@Tag`),
+  execution commands, tag conventions; the `run-interop`-gated
+  `interoperability-tests` CI job lands with the Phase 6 re-shape.
+- **NEW `doc/COMPATIBILITY.md`** — interop matrix (cell → PEX/MDB-SQL/MDB
+  sides), reference-implementation policy (the siblings at 0.2.0-SNAPSHOT,
+  mavenLocal first), and the doc sync rule (cell change ⇒ COMPATIBILITY.md
+  + ci-groups.md + module REQUIREMENTS in the same commit).
+- **Coverage re-ratchet** — the 14 moved execs shrank the bridge's
+  in-module measurement scope (45.11 % → 44.3 %); floors recalibrated to
+  the next lower 5 % steps (bridge 45 → 40, aggregate 30 → 25) and recorded
+  in doc/plans/coverage/WIP_COVERAGE.md (baseline + floor history) —
+  structural re-calibration of a changed scope, distinct from the
+  "never lower the floor" variance rule.
+- Root AGENTS.md (Module Overview + module-set checklist + coverage skip
+  line), root README (Module Layout row, Testing table, badge 425→411),
+  bridge badge 107→93, doc/DOCUMENTATION_PRINCIPLES.md module count,
+  doc/RELEASE_PROCEDURE.md total 425→411.
+
+### Verification
+- Interop opt-in runs against the upgraded sibling artifacts (mavenLocal):
+  `./gradlew :mdb-sql-interop-tests:test -PskipInteropTests=false` —
+  **18 / 0 / 0** (3 + 12 + 3, all four dialects incl. the new JOIN cell);
+  `mvn verify -pl mdb-sql-interop-tests -am -DskipInteropTests=false` —
+  **18 / 0 / 0** (dual-reactor parity).
+- Plain-build exclusion verified: without the property,
+  `:mdb-sql-interop-tests:compileTestJava` + `:test` report SKIPPED.
+- Normal builds after the move: `./gradlew clean test --rerun-tasks` and
+  `mvn clean test` — **411 run / 0 failures / 0 errors** in each reactor
+  (bridge 93 = 107 − 14 moved, all other modules unchanged).
+- `./gradlew jacocoCoverageGate` after the re-ratchet — PASS (bridge
+  44.3 % ≥ 40; aggregate 29.7 % ≥ 25; interop skipped as test-only).
+
+### REFERENCES (module entries)
+- mdb-sql-interop-tests/doc/REQUIREMENTS.md — module creation, cells moved, smoke-cell + wire-cell decisions, expansion (file created in this phase)
+- mdb-sql-bridge/doc/REQUIREMENTS.md — Phase 5 entry: cells moved out (badge 107 → 93) + coverage floor re-ratchet 45 → 40
+
+## Commit: unify_0_2_0 — Phase 6 (CI build-once) (2027-01-01)
+
+### Changes (global — CI pipeline + build file)
+- **ci.yml re-shape** (build-once, test per platform — cloned from the
+  lego-flow/PEX/MDB port):
+  - `build` (ubuntu-24.04) — the ONLY Maven Central client for the run:
+    ONE dependency download + ONE full compile, priming the shared
+    OS-agnostic warm cache (`modules-2`, `build-cache-1`, wrapper), the
+    JaCoCo agent jar (`primeJacocoAgent`, run with
+    `-PenableCoverage=true` so the agent tasks exist) and every module's
+    test runtime classpath (`resolveTestRuntime`, serialized); 429 retry
+    wrapper (exponential backoff, disguised-429 "Could not find any
+    matches" signature, 40-min deadline, compile/resolve logs uploaded on
+    failure).
+  - `test` (ubuntu, always-on) / `test-macos` (`run-macos` label) /
+    `test-windows` (`run-windows` label) — TEST ONLY: compiles restore
+    FROM-CACHE; the suite always runs live.
+  - `coverage-gate` — the REAL gate job (push to master/productize, or
+    PR with `run-coverage`): `test -PenableCoverage=true jacocoTestReport
+    jacocoCoverageGate`; per-module reports uploaded.
+  - `interoperability-tests` — opt-in (`run-interop` label): runs
+    `:mdb-sql-interop-tests:test -PskipInteropTests=false` + an
+    empty-result-set guard (a disabled/misflagged run would exit 0 with
+    zero tests). In-process — no Docker steps (unlike RWAMP's
+    interop-wamp group).
+  - Every job installs the sibling reference artifacts (MDB, PEX,
+    lego-flow) to the local Maven repository from their **`master`
+    branches** (mavenLocal is first in the resolution order) with an
+    `~/.m2/repository/ssg` cache step. **Decision D-6**: no branch
+    references in CI (user directive); the 0.2.0 build requires the
+    siblings' unify_0_2_0 topology (D-5) on their master, so the
+    merge-order constraint (sibling unify_0_2_0 → master BEFORE merging
+    MDB-SQL) is recorded in the ci.yml header + root AGENTS.md CI
+    Behavior rather than encoded as a branch pin.
+  - Label policy replaces the old one: `run-coverage` / `run-macos` /
+    `run-windows` / `run-interop` (the old `skip-coverage` label and the
+    ubuntu+macOS always-on matrix are gone; the legacy `2-windows` push
+    branch dropped); action versions aligned (cache@v5,
+    upload-artifact@v6); `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24`.
+- **Root `build.gradle.kts`** — `outputs.cacheIf { false }` on every
+  Test task (results never stored in or restored from the build cache);
+  NEW `primeJacocoAgent` (per module in the enableCoverage block + root
+  aggregator) and `resolveTestRuntime` (per subproject + root aggregator)
+  priming tasks.
+- **NEW `.gitattributes`** — `* text=auto eol=lf` (+ `*.bat eol=crlf`):
+  a CRLF checkout changes the warm-cache key AND every build-cache input
+  hash, defeating the warm cache on Windows.
+- **release.yml / publish-hotfix.yml verified current** — release.yml:
+  the stale "Always clone from master" comment fixed (the command clones
+  the siblings' matching release tag — coordinated release); both: the
+  `-x :mdb-sql-benchmarks:test` exclusions removed (benchmarks are JFR
+  tests in the verified run set; the publish loop already skips
+  non-published modules); GITHUB_TOKEN env on the hotfix test step.
+- Root AGENTS.md: Final Verification Protocol (`--rerun-tasks` no longer
+  required — Test tasks never restore from the build cache) + CI Behavior
+  section rewritten to the new pipeline + Coverage Policy (the Maven
+  jacoco profile is now a local convenience; the CI gate is the Gradle
+  job).
+
+### Verification
+- `./gradlew classes testClasses primeJacocoAgent -PenableCoverage=true
+  --parallel --continue --no-daemon` — BUILD SUCCESS; agent primed for
+  all 8 modules (1 artifact each).
+- `./gradlew resolveTestRuntime --max-workers=1 --no-daemon` — BUILD
+  SUCCESS; 8/8 module test-runtime classpaths resolved (24–54 artifacts).
+- Warm `./gradlew clean test --parallel --no-daemon` — compiles restore
+  FROM-CACHE from the build-job priming, every `:test` task executed
+  live (0 `:test FROM-CACHE`), `:mdb-sql-interop-tests` SKIPPED (opt-in
+  gating intact); suite 411 / 0 / 0.
+- `python3 -c "yaml.safe_load(...)"` on all three workflows — parse
+  clean; ci.yml carries the six jobs (build, test, test-macos,
+  test-windows, coverage-gate, interoperability-tests).
+
+## Commit: unify_0_2_0 — Phase 7 (final verification + close-out) (2027-01-01)
+
+### Verification (DOCUMENTATION_PRINCIPLES §6 + Final Verification Protocol)
+- **Maven** — `mvn clean test`: BUILD SUCCESS, 411 / 0 / 0.
+- **Gradle** — `./gradlew clean test -PenableCoverage=true jacocoTestReport jacocoCoverageGate`: BUILD SUCCESSFUL — bridge 44.3 % (floor 40), server-impl 6.3 % (floor 5), aggregate 29.7 % (floor 25), `coverage-gate: PASS` (skips: mdb-nosql-bridge "no in-module tests"; mdb-nosql-integration / mdb-sql-integration / mdb-sql-interop-tests "test-only module").
+- **Interop** — `:mdb-sql-interop-tests:test -PskipInteropTests=false`: 18 / 18.
+- **Docs — structural pass** (backticked identifiers AND code samples across the current-state docs checked against the source): the docs still carried the PRE-REWRITE bridge API in three places — `InMemoryMdbNamespace` (no such class exists; storage is `FragmentStore` + `TableDescriptorStore`), the `factory.create*Engine()` builder-style API (the real API is the static `DialectEngineFactory.oltp/olap/streaming/mixed`), a stale `MdbSqlServerConfig` field table (`namespace`/`engineType`/`maxConnections`/`queryTimeoutMs` — the real builder: `defaultDialect`/`olapEnabled`/`streamingEnabled`/`defaultNamespace`/`fragmentStore`/`descriptorStore`/`txManager`/`basePath`/`clusterConfig`), and a `JDK 24` prerequisite (toolchain is 25). Each stale finding is fixed AND recorded (a doc fix is a change like any other):
+  - root `README.md` — Usage samples (OLTP/OLAP/multi-dialect/mixed) rewritten to the static factory API; Configuration Reference table + builder sample rewritten to the real fields; NoSQL sample imports completed (`NoSqlDialect`); `JDK 24` → `JDK 25`.
+  - `mdb-sql-integration/README.md` — `IntegrationTestBase` prose + sample (per-test `dialectDb`, `execute`/`executeUpdate`, `dialectFor`), Test Infrastructure (`FileTableDescriptorStore` replaces the stale `InMemoryMdbNamespace` entry), "Adding New Tests" sample.
+  - `mdb-sql-bridge/README.md` — `DialectEngineFactory` sample rewritten to the static factory over storage primitives.
+  - A repo-wide markdown sweep for the stale identifiers came back clean; the NoSQL samples were verified current against `NoSqlDialectFactory` + the PEX dialect API (`getMongoCollection`, `connect`, `commitAll`, `loadCollection` all exist).
+- Numerical pass (badges = fresh run counts) and semantic pass (conventions vs code) re-confirmed clean post-fix.
+
+### Close-out
+- `doc/plans/unify_0_2_0-WIP.md` FROZEN (Phases 1–7 complete; later coverage work tracks in doc/plans/coverage/WIP_COVERAGE.md).
+- `PROGRESS.md` closed-out summary appended; the file is frozen with the ledger.
+- Merge-order reminder for the eventual manual merge: the sibling unify_0_2_0 branches (PEX/MDB/RWAMP) must land on their `master` BEFORE MDB-SQL merges — MDB-SQL's CI installs the siblings from `master` (D-6).
+
+### Submodule references
+- mdb-sql-bridge/doc/REQUIREMENTS.md — Phase 7 entry: README factory sample fixed
+- mdb-sql-integration/doc/REQUIREMENTS.md — Phase 7 entry: README prose + samples fixed
+
+## Commit: coverage climb #1 — mdb-sql-server-impl in-module wire tests (2027-01-01)
+
+### Changes
+- Coverage climb target #1 (ledger: `doc/plans/coverage/WIP_COVERAGE.md`):
+  21 in-module wire tests added to `mdb-sql-server-impl`; the module's LINE
+  coverage 6.3 % → 73.9 %.
+- Global changes:
+  - Test worker heap — root `build.gradle.kts` sets an explicit Gradle
+    test-worker heap (`-PmdbSqlTestHeap`, default 1 g, plus
+    `-XX:+HeapDumpOnOutOfMemoryError`) for every module's Test task: the
+    512 m default was tight for a suite that builds a PEX dialect engine +
+    MDB stores per test (mirrors lego-flow `ciTestHeap` / MDB
+    `mdbTestHeap`).
+  - Coverage floors ratcheted in root `build.gradle.kts`:
+    `mdb-sql-server-impl` 5 % → 70 %, aggregate 25 % → 55 % (55.8 %
+    measured; next-lower 5 % steps). Bridge unchanged (44.3 % / floor 40).
+- Test count 411 → 432 (root README badge + Testing table; the
+  `mdb-sql-integration` row also corrected 45 → 50 to the measured
+  per-class counts).
+
+### Verification
+- `./gradlew clean test -PenableCoverage=true jacocoTestReport
+  jacocoCoverageGate` — BUILD SUCCESSFUL; gate PASS (bridge 44.3 / 40,
+  server-impl 73.9 / 70, aggregate 55.8 / 55; skips: mdb-nosql-bridge "no
+  in-module tests", the three test-only modules).
+- `mvn clean test` — 432 / 0 / 0.
+- `./gradlew clean test` — all modules green.
+
+### Submodule references
+- mdb-sql-server-impl/doc/REQUIREMENTS.md — the 21 wire tests, the two
+  production fixes (DmlResult row count in CommandComplete tags;
+  startup/malformed-frame hardening), test count 33 → 54
+
+## Commit: coverage climb #2 — mdb-sql-bridge in-module tests (2027-01-01)
+
+### Changes
+- Coverage climb target #2 (ledger: `doc/plans/coverage/WIP_COVERAGE.md`):
+  36 in-module tests added to `mdb-sql-bridge` (distributed cluster,
+  predicate push-down, DDL bridge); the module's LINE coverage 44.3 % →
+  70.1 %, all nine previously zero-coverage classes now measured in-module.
+- Coverage floors ratcheted in root `build.gradle.kts`: `mdb-sql-bridge`
+  40 % → 70 %, aggregate 55 % → 70 % (71.8 % measured; next-lower 5 %
+  steps).
+- Test count 432 → 468 (root README badge + Testing table).
+
+### Verification
+- `./gradlew :mdb-sql-bridge:test -PenableCoverage=true jacocoTestReport` +
+  `:jacocoCoverageGate` — gate PASS (bridge 70.1 / 70, server-impl 74.4 / 70,
+  aggregate 71.8 / 70).
+- `mvn clean test` — 468 / 0 / 0.
+- `./gradlew clean test` — all modules green.
+
+### Submodule references
+- mdb-sql-bridge/doc/REQUIREMENTS.md — the 36 tests, the
+  MdbPredicateTranslator operator/encode-order fix, test count 93 → 129
+
+## Commit: coverage climb #3 — mdb-nosql-bridge in-module tests (2027-01-01)
+
+### Changes
+- Coverage climb target #3 (ledger: `doc/plans/coverage/WIP_COVERAGE.md`):
+  36 in-module tests added to `mdb-nosql-bridge` (SimpleJson, fragment byte
+  layout, modified-`_id` tracking, dialect factory). The module leaves the
+  gate's "no in-module tests" skip category and joins the in-scope set.
+- Coverage floors ratcheted in root `build.gradle.kts`: `mdb-nosql-bridge`
+  new floor 90 % (92.1 % measured), aggregate 70 % → 75 % (75.7 % over the
+  now-3 in-scope modules; next-lower 5 % steps).
+- Test-scope dependency `ssg:mdb-server-java` added to `mdb-nosql-bridge`
+  (both reactors) for `InMemoryFragmentStore`.
+- Test count 468 → 504 (root README badge + Testing table; module badge
+  0 → 36).
+- Doc fix: `MdbCollectionSerializer` javadoc claimed little-endian; the code
+  uses the `ByteBuffer` default (big-endian) — corrected.
+
+### Verification
+- `./gradlew test -PenableCoverage=true` + `jacocoTestReport
+  jacocoCoverageGate` — gate PASS (nosql-bridge 92.1 / 90, bridge 70.1 / 70,
+  server-impl 74.4 / 70, aggregate 75.7 / 75; skips: the three test-only
+  modules).
+- `mvn clean test` — 504 / 0 / 0.
+- `./gradlew clean test` — all modules green.
+
+### Submodule references
+- mdb-nosql-bridge/doc/REQUIREMENTS.md — the 36 tests, the coverage policy
+  flip (floor 0.90), the byte-order doc fix, test count 0 → 36
+
+## Commit: CI — cross-OS warm-cache restore for the Windows job (2027-01-01)
+
+### Problem (latent — same defect the sibling repos hit in their
+2026-12-31 runs)
+The windows job can never restore the ubuntu-primed warm cache:
+`actions/cache` matches entries by a `version` hashing the per-runner-OS
+archive tool, and the default `enableCrossOsArchive: false` treats a
+version mismatch as a unique cache that is never restored. Measured in
+MDB run 143474622633 (windows 2m34s vs 37s on ubuntu), PEX run
+143392711372 (windows 98/98 re-executed) and RWAMP run 143392615640
+(windows 49/49 re-executed): re-download + full recompile, while the
+POSIX jobs ran most tasks FROM-CACHE. No tests were skipped — Test
+tasks are never build-cached, the suite simply ran cold.
+
+### Fix
+- `enableCrossOsArchive: true` on all six warm-cache steps (build, the
+  three test jobs, coverage-gate, interop) — hosted runners carry the
+  tools cross-OS archives need (Windows ships tar; zstd is
+  preinstalled).
+- Key prefix `mdb-sql-gradle-warm-v1-` → `v2-`: a windows job that
+  misses the restore SAVES a windows-native entry for the same key
+  alongside the build job's POSIX one (happened in all three sibling
+  runs), and a failed restore hard-fails the action with no no-cache
+  fallback — the pool starts fresh under cross-OS semantics (one-time
+  cost: the next run's cold build).
+- The per-OS `${{ runner.os }}-m2-ssg-…` sibling Maven caches are
+  untouched — OS-scoped by design (each OS saves/restores its own
+  entry).
+- ci.yml comments: the "slow Windows build" phrasing is dropped.
+
+### REFERENCES
+- MDB doc/REQUIREMENTS.md (2027-01-01) — the full forensics (the
+  mechanism, the single-run timeline, the v2 rationale)
+
+## Commit: Windows-only BindException in DistributedSqlTest — pre-bind the remote data port (2027-01-01)
+
+### Problem (CI run 143801856152 — windows-latest test job, 7/7 DistributedSqlTest failures)
+With the cross-OS warm cache now working (entry above), the Windows job's first
+FULL test run exposed a latent Windows-specific defect in the distributed
+integration tests: every `DistributedSqlTest` test (7/7; 150 tests → 7 failed)
+died with `java.net.BindException` on the remote node's data bind.
+
+Mechanism: Windows recycles just-freed ephemeral ports to the next port-0
+socket (free-list head), while Linux/macOS allocate sequentially. The test
+verified ports probe-then-bind: open port 0, record the port, close. The
+remote's data port R was probed and released BEFORE `MdbSqlServer.start`
+reached `transport.start` — and by then `DistributedSqlNode.start` had already
+opened the remote's `MasterChannel` client socket on port 0, which took the
+just-freed R; the data bind then collided with a socket the same JVM held.
+Deterministic 7/7; the master's path never fails (exact-port binds only, no
+port-0 allocations in between). Retrying cannot fix it.
+
+### Fix
+- `mdb-sql-server-impl`: `BlockingTransport` gains an adopting constructor
+  (`BlockingTransport(ServerSocketChannel)`) — `start` skips open/bind,
+  `port()`/`stop()` keep their contract. A secured port can now stay secured
+  until the listener that owns it.
+- `mdb-sql-integration`: `DistributedSqlTest` chooses all three cluster ports
+  (P, P+1, R) while all three are simultaneously bound, and keeps the remote
+  data socket open until the remote transport adopts it.
+
+### Verification
+- Local (macOS): `./gradlew clean test` and `mvn clean test` both green (both
+  reactors; the Windows recycling cannot be reproduced on POSIX).
+- The next windows-latest CI run is the real repro for this defect.
+
+### REFERENCES
+- mdb-sql-server-impl/doc/REQUIREMENTS.md (2027-01-01) — the adopting
+  constructor + the new in-module test
+- mdb-sql-integration/doc/REQUIREMENTS.md (2027-01-01) — the port-acquisition
+  rework

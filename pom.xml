@@ -16,6 +16,9 @@
         <module>mdb-sql-benchmarks</module>
         <module>mdb-nosql-bridge</module>
         <module>mdb-nosql-integration</module>
+        <module>mdb-sql-demos</module>
+        <!-- Opt-in only — surefire skipInteropTests=true by default (doc/ci-groups.md) -->
+        <module>mdb-sql-interop-tests</module>
     </modules>
 
     <properties>
@@ -89,12 +92,37 @@
             <!-- PEX-SQL artifacts (from PEX project) -->
             <dependency>
                 <groupId>ssg</groupId>
+                <artifactId>pex-base</artifactId>
+                <version>${pex.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ssg</groupId>
                 <artifactId>pex-sql-core</artifactId>
                 <version>${pex.version}</version>
             </dependency>
             <dependency>
                 <groupId>ssg</groupId>
                 <artifactId>pex-sql-dialects</artifactId>
+                <version>${pex.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ssg</groupId>
+                <artifactId>pex-sql-dialect-postgresql</artifactId>
+                <version>${pex.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ssg</groupId>
+                <artifactId>pex-sql-dialect-mysql</artifactId>
+                <version>${pex.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ssg</groupId>
+                <artifactId>pex-sql-dialect-oracle</artifactId>
+                <version>${pex.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ssg</groupId>
+                <artifactId>pex-sql-dialect-mssql</artifactId>
                 <version>${pex.version}</version>
             </dependency>
             <dependency>
@@ -122,6 +150,16 @@
             <dependency>
                 <groupId>ssg</groupId>
                 <artifactId>pex-nosql-dialects</artifactId>
+                <version>${pex.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ssg</groupId>
+                <artifactId>pex-nosql-dialect-mongodb</artifactId>
+                <version>${pex.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ssg</groupId>
+                <artifactId>pex-nosql-dialect-cassandra</artifactId>
                 <version>${pex.version}</version>
             </dependency>
             <!-- MDB-SQL own artifacts (published to GitHub Packages — unique names) -->
@@ -154,6 +192,11 @@
             <dependency>
                 <groupId>org.slf4j</groupId>
                 <artifactId>slf4j-api</artifactId>
+                <version>${slf4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.slf4j</groupId>
+                <artifactId>slf4j-simple</artifactId>
                 <version>${slf4j.version}</version>
             </dependency>
             <!-- Test -->

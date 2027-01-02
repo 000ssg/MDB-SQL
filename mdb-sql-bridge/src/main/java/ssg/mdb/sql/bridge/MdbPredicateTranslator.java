@@ -87,7 +87,9 @@ public class MdbPredicateTranslator {
             return Optional.empty();
         }
 
-        byte[] encoded = encodeValue(literal.value(), cd);
+        // Resolve the operator BEFORE encoding: a non-pushable operator must
+        // return empty even when the literal cannot be encoded for the column
+        // type (e.g. LIKE 'a%' on a numeric column must not throw).
         FragmentSearchOp op = switch (bin.operator()) {
             case "=" -> FragmentSearchOp.CONTAINING;
             case ">" -> reversed ? FragmentSearchOp.BELOW : FragmentSearchOp.ABOVE;
@@ -99,6 +101,7 @@ public class MdbPredicateTranslator {
 
         if (op == null) return Optional.empty();
 
+        byte[] encoded = encodeValue(literal.value(), cd);
         return Optional.of(new FragmentSearchRequest(
                 snapshot, ns, table,
                 List.of(colRef.column()),

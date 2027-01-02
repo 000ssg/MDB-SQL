@@ -1,190 +1,99 @@
-# MDB-SQL Development Guide
+# MDB-SQL — Development Guide
 
-This document describes the development practices, patterns, and conventions used in the MDB-SQL project.
+## Project Purpose
 
-## Project Overview
+SQL/NoSQL bridge over MDB columnar storage: wires **PEX-SQL** (in-memory SQL
+engine with dialects, OLAP, streaming) and **pex-nosql** (document store with
+MongoDB/Cassandra dialects) to **MDB** (columnar Java/C++ engine), and exposes
+the result over the PostgreSQL wire protocol v3. Clients use any
+PostgreSQL-compatible tool — `psql`, JDBC, DBeaver — against columnar MDB data.
 
-**MDB-SQL** is a multi-module Java project (`groupId=ssg`, version `0.2.0-SNAPSHOT`) that bridges MDB (a columnar Java/C++ database engine) with PEX-SQL (an in-memory SQL engine with dialects and OLAP support). It enables PostgreSQL wire-protocol SQL access to MDB-backed data, with support for OLTP, OLAP, streaming, and multi-dialect SQL. Both **Maven** and **Gradle** build systems are supported.
+## Module Overview
 
-## Module Layout
+| Module | Role |
+|--------|------|
+| `mdb-sql-bridge` | Core bridge: `TrackingTable`, `MdbBackedSchema`, engine factory. No networking code |
+| `mdb-sql-server-impl` | PG wire v3 TCP server + `NetworkTransport` abstraction. No SQL logic |
+| `mdb-sql-integration` | End-to-end SQL integration tests (no production code) |
+| `mdb-sql-benchmarks` | JFR-based performance benchmarks (surefire `*Benchmark` tests) |
+| `mdb-nosql-bridge` | MDB-backed NoSQL engine — mirrors pex-nosql onto MDB storage |
+| `mdb-nosql-integration` | NoSQL integration tests (no production code) |
+| `mdb-sql-demos` | Usage examples / `DemoRunner` scenarios (both reactors; not published) |
+| `mdb-sql-interop-tests` | Opt-in interop cells: PEX ↔ MDB ↔ MDB-SQL pipeline, per-dialect SQL, OLAP/mixed (`run-interop` CI job; never in the normal build) |
 
-```
-MDB-SQL/
-├── pom.xml                        (Maven parent POM)
-├── build.gradle.kts               (Gradle root build)
-├── settings.gradle.kts            (Gradle module declarations)
-├── gradle.properties              (Gradle version pins)
-├── gradlew                        (Gradle wrapper)
-├── doc/
-│   └── MDB_SQL.plan               (design plan document)
-├── mdb-sql-bridge/                (core bridge: TrackingTable, MdbBackedSchema, engine factory)
-│   └── src/main/java/ssg/mdb/sql/bridge/
-│       ├── TrackingTable.java         (PEX Table subclass that mirrors mutations to MDB)
-│       ├── MdbBackedSchema.java       (PEX Schema subclass backed by MDB namespace)
-│       ├── MdbSqlDatabase.java        (InMemoryDatabase subclass with MDB-backed schema)
-│       ├── MdbDialectDatabase.java    (MdbSqlDatabase + DialectDatabase wrapper)
-│       ├── OlapMdbDatabase.java       (MdbSqlDatabase + OlapDatabase wrapper)
-│       ├── StreamingMdbDatabase.java  (MdbSqlDatabase + StreamSimulator wrapper)
-│       ├── MdbEngineSet.java          (holder for all engines sharing one storage)
-│       ├── DialectEngineFactory.java  (factory: core/oltp/olap/streaming/mixed engines)
-│       ├── SqlTypeConversions.java    (DATE/TIMESTAMP/TIME <-> LONG conversions)
-│       ├── MdbSchemaAdapter.java      (converts between MDB descriptors and PEX columns)
-│       ├── MdbDdlBridge.java          (DDL operations: CREATE/DROP TABLE via MDB)
-│       ├── MdbPredicateTranslator.java (SQL WHERE predicates to MDB filter expressions)
-│       ├── SqlTransaction.java        (transaction state management)
-│       ├── DistributedSqlNode.java    (cluster coordination: MASTER starts acceptor, REMOTE connects channel)
-│       ├── DistributedSqlTransactionManager.java (translates RemoteCommitException → MdbException)
-│       ├── TxAwareRemoteFragmentStore.java (remote store: auto-commit delta push to master)
-│       ├── AutoMaterializingFragmentStore.java (master store: materializes deltas into _live after commit)
-│       ├── RemoteTransactionManager.java (explicit-tx commit via commitDelta for remote nodes)
-│       └── RemoteAutoCommitRowStore.java (RowStore decorator for per-row auto-commit on remote)
-├── mdb-sql-server-impl/           (PostgreSQL wire protocol v3 server)
-│   └── src/main/java/ssg/mdb/sql/server/
-│       ├── MdbSqlServer.java          (TCP listener, manages sessions)
-│       ├── PgWireSession.java         (per-connection PG wire protocol handler)
-│       ├── MdbSqlServerConfig.java    (configuration record with builder)
-│       └── PgTypeMapper.java          (MDB ColumnType -> PostgreSQL OID mapping)
-├── mdb-sql-integration/           (integration tests)
-│   └── src/test/java/ssg/mdb/sql/integration/
-│       ├── IntegrationTestBase.java
-│       ├── DdlDmlBasicTest.java
-│       ├── SelectQueryTest.java
-│       ├── OlapTest.java
-│       └── DialectTest.java
-├── mdb-nosql-bridge/              (MDB-backed NoSQL engine — mirrors pex-nosql onto MDB storage)
-│   └── src/main/java/ssg/mdb/nosql/bridge/
-│       ├── MdbNoSqlDatabase.java      (top-level NoSQL DB: in-memory engine + MDB fragment persistence)
-│       ├── TrackingNoSqlCollection.java (tracks modified _ids for partial-fragment analysis)
-│       ├── MdbCollectionSerializer.java (serialize/deserialize List<Document> to/from binary)
-│       ├── SimpleJson.java             (minimal JSON parser/serializer, no external deps)
-│       └── NoSqlDialectFactory.java    (factory: createMongoDb(), createCassandra(), createDatabase())
-└── mdb-nosql-integration/         (NoSQL integration tests: 114 tests)
-    └── src/test/java/ssg/mdb/nosql/integration/
-        ├── MongoDbIntegrationTest.java      (26 tests: CRUD, operators, aggregation, persistence)
-        ├── CassandraIntegrationTest.java    (20 tests: DDL, DML, SELECT, prepared, batch)
-        ├── NoSqlDialectComplianceTest.java  (42 tests: compliance across both dialects)
-        ├── NoSqlPersistenceTest.java        (17 tests: serializer, tracking, commitAll, reload)
-        └── NoSqlBenchmarkIntegrationTest.java (9 tests: throughput, timing)
-```
+Project architecture (module split, design decisions, known limitations):
+[doc/ARCHITECTURE.md](doc/ARCHITECTURE.md).
+
+## Key Interfaces
+
+| Interface / Class | Module | Role |
+|-------------------|--------|------|
+| `DialectEngineFactory` | mdb-sql-bridge | Single creation entry point for all SQL engine variants (core/oltp/olap/streaming/mixed) |
+| `TrackingTable` | mdb-sql-bridge | PEX `Table` dual-writing to MDB `RowStore` + lazy hash index |
+| `MdbBackedSchema` | mdb-sql-bridge | PEX `Schema` with lazy MDB descriptor loading |
+| `MdbSqlDatabase` | mdb-sql-bridge | PEX `InMemoryDatabase` + batch exec + temp tables + ON CONFLICT early-out |
+| `SqlTypeConversions` | mdb-sql-bridge | Single source of truth for SQL↔MDB value translation |
+| `MdbDdlBridge` | mdb-sql-bridge | PEX DDL ↔ MDB `SchemaEditor` relay |
+| `DistributedSqlNode` | mdb-sql-bridge | Cluster coordination (MASTER starts acceptor, REMOTE connects channel) |
+| `NoSqlDialectFactory` | mdb-nosql-bridge | Public API for MDB-backed MongoDB/Cassandra NoSQL databases |
+| `MdbNoSqlDatabase` | mdb-nosql-bridge | In-memory NoSQL engine + MDB fragment persistence |
+| `MdbSqlServer` | mdb-sql-server-impl | Lifecycle manager: wires `NetworkTransport` + `PgWireSession` |
+| `PgWireSession` | mdb-sql-server-impl | Per-connection PG wire v3 state machine |
+| `NetworkTransport` | mdb-sql-server-impl | Pluggable accept loop (default `BlockingTransport`, `LegoFlowTransport` alternative) |
+
+## Code Organization
+
+- **No direct MDB writes outside `RowStore`** — all SQL mutations go through
+  `TrackingTable` → `RowStore` (addRow/removeRow/updateRow). Never use internal
+  MDB APIs directly; never skip the mirror.
+- **Result\<T\> monad** — use PEX's `Result<T>` for error handling throughout;
+  prefer it over exceptions.
+- **Row ID contract** — SQL uses a single `long rowId`; MDB decomposes
+  internally into (fragmentId, rowIndex). The bridge layer owns that
+  decomposition.
+- **Type mappings** — DATE → LONG (epoch days), TIMESTAMP → LONG (epoch ms),
+  TIME → LONG (ms since midnight), DECIMAL/BLOB → BYTE_ARRAY. Do not add new
+  type mappings without updating `SqlTypeConversions`.
+- **Schema persistence** — MDB's JSON-backed `TableDescriptor`;
+  `MdbBackedSchema` lazy-loads tables on first access.
+- **SLF4J logging** — `LoggerFactory.getLogger(ClassName.class)` throughout.
+- **Builder pattern** — complex configuration objects (e.g.
+  `MdbSqlServerConfig`) use builders.
 
 ## NoSQL Module Notes
 
-The `mdb-nosql-bridge` and `mdb-nosql-integration` modules follow the same patterns as their SQL counterparts:
+`mdb-nosql-bridge` / `mdb-nosql-integration` mirror the SQL bridge patterns:
+`NoSqlDialectFactory` is the public API (do not instantiate
+`MdbNoSqlDatabase` directly); `TrackingNoSqlCollection` tracks modified
+`_id`s for partial-fragment analysis (mirrors `TrackingTable`); `SimpleJson`
+is the single JSON serializer (no external JSON libraries); all tests use
+`InMemoryFragmentStore`.
 
-- **`NoSqlDialectFactory`** is the public API — do not instantiate `MdbNoSqlDatabase` directly (mirrors `DialectEngineFactory`)
-- **`TrackingNoSqlCollection`** tracks modified document `_id`s for partial-fragment analysis (mirrors `TrackingTable`)
-- **`SimpleJson`** is the single JSON serializer — do not add external JSON libraries
-- **All tests use `InMemoryFragmentStore`** — volatile in-memory MDB storage, no filesystem setup
-- **Test count**: 167 SQL tests + 114 NoSQL tests = 281 total
+## Testing
 
----
+Integration tests live in `mdb-sql-integration` (SQL) and
+`mdb-nosql-integration` (NoSQL). All tests use `InMemoryFragmentStore` —
+volatile MDB storage, no disk I/O.
 
-## Development Practices
+### Test Categories (SQL)
 
-### 1. Requirements Documentation
+1. **DDL/DML** — CREATE TABLE, INSERT, UPDATE, DELETE (`DdlDmlBasicTest`)
+2. **SELECT** — filters, joins, ORDER BY, LIMIT, aggregation (`SelectQueryTest`)
+3. **OLAP** — CTEs, window functions, ROLLUP/CUBE (`OlapTest`)
+4. **Multi-dialect** — Oracle, MySQL, PostgreSQL, MSSQL features (`DialectTest`,
+   `SqlDialectComplianceTest`)
 
-**Primary Rule:** All requirements, design decisions, and their evolution MUST be tracked in `REQUIREMENTS.md`.
+Extend `IntegrationTestBase` (per-test `MdbDialectDatabase`, POSTGRESQL); use
+`MinimalPgClient` for wire-protocol-level assertions.
 
-#### When Adding Features:
-1. **Document Original Request**: Add verbatim user request at the start of each commit section
-2. **Reformulate Requirements**: List clear, specific technical requirements
-3. **Final Design Decisions**: Document what was chosen and why
-4. **Implementation Details**: List files changed, features added
-5. **Test Coverage**: Document tests added and total test count
+### Test Naming
 
-#### REQUIREMENTS.md Structure:
-```markdown
-## Commit: `<hash>` - <Feature Name> (Date)
+- `test<Operation><Condition>` — e.g. `testCreateTableAndInsertRow`
+- `test<Feature>With<Variant>` — e.g. `testSelectWithGroupBy`
+- Given/When/Then structure within test methods; AssertJ for assertions
 
-### Original Request
-> "verbatim user request from conversation or discussion transcript"
+### Build and Test Commands
 
-### Reformulated Requirements
-1. Specific technical requirement
-2. Another requirement
-...
-
-### Final Design Decisions
-- Architectural choices with rationale
-- Trade-offs considered
-
-### Implementation Details
-- Files modified/created
-- Key features implemented
-
-### Test Coverage
-- New tests added
-- Test categories
-- Total tests passing
-```
-
-### 2. Git Commit Practices
-
-#### Commit Message Format:
-```
-<Title: Brief summary (max 72 chars)>
-
-<Detailed description of changes>
-
-- Bullet points for key changes
-- Implementation highlights
-- Test additions
-
-Co-Authored-By: AI assistant
-```
-
-#### Commit Workflow:
-1. Stage changes: `git add <files>`
-2. Commit with detailed message using heredoc for proper formatting
-3. Always include `Co-Authored-By: AI assistant`
-4. **Update REQUIREMENTS.md** with commit documentation and add one TOC entry
-5. **Update README.md**: reflect any API changes, new features, updated module structure
-6. **Update module-specific README.md** if the commit modified that module
-7. **Update `costs/BUILD_COST_REPORT.md`** with cost data for this commit
-8. **NEVER run `git push` automatically.** When commits are ready, inform the user which commits are staged locally and tell them they can push -- but do NOT run `git push` unless the user explicitly says "push" in that same message.
-
-> **MANDATORY DOCUMENTATION RULE**: Steps 4-7 are not optional. Every commit must include
-> up-to-date versions of REQUIREMENTS.md, README.md, affected module README files,
-> and costs/BUILD_COST_REPORT.md.
-
-### 3. Code Organization
-
-#### Key Conventions:
-- **No direct MDB writes outside RowStore**: All mutations to MDB must go through `RowStore` (add/remove/update row). Never use internal MDB APIs directly.
-- **Result<T> Monad**: Use PEX's `Result<T>` for error handling throughout. Prefer over exceptions.
-- **Row ID contract**: SQL uses single `long` row ID; MDB decomposes internally into (fragmentId, rowIndex). The bridge layer owns this decomposition.
-- **Type mappings**: DATE -> LONG (epoch days), TIMESTAMP -> LONG (epoch ms), TIME -> LONG (ms since midnight), DECIMAL -> BYTE_ARRAY, BLOB -> BYTE_ARRAY. Do not add new type mappings without updating `SqlTypeConversions`.
-- **Schema persistence**: MDB's JSON-backed `TableDescriptor`; `MdbBackedSchema` lazy-loads tables on first access.
-- **TrackingTable mirrors mutations**: Every `addRow`, `removeRow`, `updateRow` call in `TrackingTable` must be mirrored to MDB via `RowStore`. Never skip the mirror.
-- **SLF4J Logging**: Use `LoggerFactory.getLogger(ClassName.class)` throughout.
-- **Builder Pattern**: Complex configuration objects (like `MdbSqlServerConfig`) use the Builder pattern.
-
-#### Coding Conventions:
-- Java 25 in Maven surefire (configured in benchmarks module pom.xml); Gradle benchmarks module sets equivalent JVM args
-- AssertJ for fluent assertions in tests
-- JUnit 5 for test framework
-- `Given / When / Then` structure within test methods
-
-### 4. Testing Practices
-
-Integration tests live in `mdb-sql-integration`. All tests use:
-- **`InMemoryFragmentStore`** — volatile MDB storage (no disk)
-- **`FileTableDescriptorStore`** (or in-memory equivalent) — for schema persistence
-
-#### Test Categories:
-1. **DDL/DML**: CREATE TABLE, INSERT, UPDATE, DELETE — `DdlDmlBasicTest`
-2. **SELECT queries**: filters, joins, ORDER BY, LIMIT, aggregation — `SelectQueryTest`
-3. **OLAP**: CTEs, window functions, ROLLUP/CUBE — `OlapTest`
-4. **Multi-dialect**: Oracle, MySQL, PostgreSQL dialect features — `DialectTest`
-
-#### Test Base Class:
-Extend `IntegrationTestBase` which sets up the engine factory and tears down storage after each test.
-
-#### Test Naming:
-- `test<Operation><Condition>` — e.g., `testCreateTableAndInsertRow`
-- `test<Feature>With<Variant>` — e.g., `testSelectWithGroupBy`
-
-#### Build and Test Commands:
 ```bash
 # Maven (from project root)
 mvn test                                       # Run all tests
@@ -199,183 +108,194 @@ mvn test -pl mdb-sql-bridge                    # Run bridge unit tests
 ./gradlew build -x test                        # Build without tests
 ```
 
-### 5. Cost Tracking
+## Requirements Documentation
 
-**Primary Rule:** Every commit must update `costs/BUILD_COST_REPORT.md` with effort data.
+All requirements, design decisions, and their evolution MUST be tracked in the
+requirements documents (append-only, commit-based).
 
-For each commit, record:
-1. Background agent tasks: token count, tool call count, wall-clock duration
-2. Nature of work (code generation, bug fixes, documentation, etc.)
-3. Files changed and lines added
+**Ownership rule**:
+- A change to a submodule MUST update THAT submodule's `doc/REQUIREMENTS.md`. A commit touching several submodules adds an entry to EACH affected submodule's `doc/REQUIREMENTS.md`, scoped to that module's own changes.
+- The top `doc/REQUIREMENTS.md` entry for a commit keeps only the summary plus REFERENCES to the submodule entries (module path + one line each) — and carries detailed information only when the change is GLOBAL (build system, CI pipeline, cross-module behavior, new modules).
+- Current-state docs (README / ARCHITECTURE / COMPLIANCE) describe the CURRENT state only — no dates, no "as of", no branch references, no "moved from X", no run-by-run narrative. History lives in git history and in the REQUIREMENTS.md documents.
 
-#### BUILD_COST_REPORT.md Update Steps:
-1. Add a commit section under "Background Agent Usage by Task"
-2. Update the Executive Summary table
-3. Update the Mermaid sequence diagram
-4. Update summary tables (By Task Type, By Module, By Commit)
+## Standard Module Structure
 
-### 6. Architecture Notes
-
-#### Multi-Engine Factory:
-`DialectEngineFactory` creates all engine variants from a single MDB namespace. The engines share the same underlying MDB storage but expose different SQL capabilities:
-- **core** — plain PEX `InMemoryDatabase` backed by MDB
-- **oltp** — same as core, for transactional workloads
-- **olap** — `OlapMdbDatabase` adding window functions, CTEs, ROLLUP
-- **streaming** — `StreamingMdbDatabase` adding tumbling/hopping windows
-- **mixed** — `MdbEngineSet` combining oltp + olap + streaming
-
-#### Wire Protocol:
-PostgreSQL wire protocol v3 (simple + extended query). Auth: trust (no password). `PgWireSession` accepts a `DataChannel` per connection and handles the full PG wire v3 handshake. `PgTypeMapper` maps MDB `ColumnType` to PostgreSQL OIDs.
-
-#### Networking Abstraction:
-`MdbSqlServer` delegates all networking to a `NetworkTransport` instance. Default: `BlockingTransport` (`ServerSocketChannel` + virtual threads). Alternative: `LegoFlowTransport` (lego-flow `ServiceContext` integration). Custom transports can be provided via `MdbSqlServer.start(config, customTransport)`. The `SocketDataChannel` adapter bridges between lego-flow's `DataChannel` interface and Java NIO `SocketChannel`.
-
-#### DDL Bridge:
-`MdbDdlBridge` intercepts CREATE TABLE and DROP TABLE from PEX and translates them into MDB `SchemaEditor` calls, then registers the table in `MdbBackedSchema`.
-
-## Current Project Status
-
-- **Total Commits**: 11 (MDB-SQL); underlying MDB engine updated through compliance audit (commits a84198d, 9b5a3b0, e1510bb, aebe208, 3b42fd0 in MDB repo)
-- **Total Tests**: 281 passing (167 SQL + 114 NoSQL) — run `mvn test -q` to reconfirm after updating MDB dependency
-- **Modules**: 6 (mdb-sql-bridge, mdb-sql-server, mdb-sql-integration, mdb-sql-benchmarks, mdb-nosql-bridge, mdb-nosql-integration)
-- **Build Systems**: Maven 3.9+ and Gradle 8.14+ (wrapper at `gradlew`)
-- **Java**: 24 with preview features enabled
-- **Document Version**: REQUIREMENTS.md v1.0
-
-### MDB Engine Changes Affecting This Project
-
-The following MDB-layer changes are now available and should be factored into future SQL bridge work:
-
-| Feature | MDB commits | Bridge impact |
-|---------|-------------|---------------|
-| Partial fragments (`.pfrag`) | e1510bb, aebe208, 3b42fd0 | `DeltaPushProtocol` transparently uses partial encoding when < 25% of rows modified; no bridge code change needed |
-| 2PC handlers (22/23/24) | a84198d, 9b5a3b0 | `RemoteNodeAcceptor` now handles PREPARE/COMMIT/ABORT; `MasterChannel` exposes `prepareTx/commitPrepared/abortPrepared` — enables full 2PC wiring in `DistributedSqlNode` (see TODO in `doc/DISTRIBUTED.md`) |
-| `CAP_PARTIAL_FRAGMENT` capability bit | 9b5a3b0 | Advertised by C++ server; Java `RemoteFragmentStore` may negotiate this bit to confirm partial support |
-| `_temp` fragment filtering verified | a84198d | No change required; already filtered by `TxAwareRemoteFragmentStore` and tested |
-
-## Quick Reference
-
-### Adding a New Feature:
-1. Implement code following conventions above
-2. Add integration tests in `mdb-sql-integration`
-3. **Update REQUIREMENTS.md** with commit section
-4. **Update README.md** — API changes, module structure
-5. **Update module README.md** — if the module's public API changed
-6. **Update `costs/BUILD_COST_REPORT.md`** — add commit section, update summaries
-7. **Update Tables of Contents** in README.md + REQUIREMENTS.md
-8. Commit with detailed message and Co-Authored-By
-9. Push when explicitly requested
-
-### TOC Maintenance
-
-Both `README.md` and `REQUIREMENTS.md` have a **Table of Contents** that must be kept in sync with new sections.
-
-#### REQUIREMENTS.md TOC
-Every new commit section must:
-1. Have `<a id="commit-HASH"></a>` on the line immediately before its `## Commit:` heading
-2. Have a corresponding entry **prepended at the top** of the "Commits (newest to oldest)" list in the TOC
-
-#### README.md TOC
-Every new `##` section must:
-1. Have `<a id="short-id"></a>` on the line immediately before the heading
-2. Have a corresponding entry added to the README.md Table of Contents
-
-### Before Committing:
-- [ ] All tests passing (`mvn test` or `./gradlew test`)
-- [ ] Code follows conventions (no direct MDB writes outside RowStore, type mapping via SqlTypeConversions)
-- [ ] **REQUIREMENTS.md** — commit section added
-- [ ] **README.md** — API changes reflected, module structure accurate, test counts updated
-- [ ] **Module README.md** — updated if the module was changed
-- [ ] **`costs/BUILD_COST_REPORT.md`** — commit section added with tokens/tools/duration, summary tables updated
-
-### Before Pushing:
-- [ ] User explicitly requested push **in the current message**
-- [ ] REQUIREMENTS.md fully updated
-- [ ] All commits properly documented
-- [ ] **If in doubt, do NOT push -- inform the user that commits are ready and wait**
-
-## Contact and Context
-
-- **Project**: MDB-SQL
-- **Author**: SSG
-- **Started**: June 2026
-- **Primary Goal**: PostgreSQL wire-protocol SQL access to MDB-backed columnar data
-- **Key Differentiator**: Full SQL (OLTP/OLAP/streaming/multi-dialect) over MDB's columnar store via PEX-SQL engine
-
-## Notes for Future AI Sessions
-
-1. **Always read REQUIREMENTS.md first** to understand project history and design decisions.
-2. **Never write directly to MDB** — all mutations must go through `TrackingTable` and `RowStore`.
-3. **Type mapping is centralized** — `SqlTypeConversions` is the single source of truth for SQL↔MDB type translation. Do not add type handling elsewhere.
-4. **Schema is lazy** — `MdbBackedSchema` loads table definitions from MDB on first access. Don't assume tables are pre-loaded.
-5. **Test with InMemoryFragmentStore** — integration tests use volatile in-memory MDB storage; no filesystem setup required.
-6. **PostgreSQL wire protocol** — `PgWireSession` speaks PG wire v3. Do not add authentication mechanisms without updating both `PgWireSession` and `MdbSqlServerConfig`.
-7. **Never push automatically** — inform the user commits are ready and wait for explicit "push" instruction.
-8. **Track costs per commit** — every commit must add a section to `costs/BUILD_COST_REPORT.md`.
-9. **Multi-dialect support** — `DialectEngineFactory` is the public API for creating engines. Don't bypass it.
-10. **DialectDatabase wraps, not extends** — `MdbDialectDatabase` wraps both `MdbSqlDatabase` and `DialectDatabase`; the design is compositional, not inheritance-heavy.
-
----
-
-**Last Updated**: 2026-06-17
-**For AI assistant versions**
-
----
-
-# Testing Guidelines for CI Reliability
-
-## Anti-Patterns to Avoid
-
-### 1. Fixed Thread.sleep() Without Latch Verification ❌
-**Never use:** `Thread.sleep(N)` as the primary mechanism to wait for async operations on CI runners.
-
-**Always use:** CountDownLatch with generous timeouts + latch verification AFTER the operation.
-
-### 2. Insufficient Polling Timeouts ❌
-**Never use:** Fixed timeouts < 5 seconds for operations involving network I/O or executor scheduling on CI runners.
-
-**Always use:** Minimum 5 seconds for simple operations, 10 seconds for server-side processing. Poll every 50ms.
-
-### 3. Warmup Requests for Subscription Readiness ❌
-**Never use:** Extra "warmup" requests before real test operations.
-
-**Always use:** Dedicated subscription callback or health check endpoint that signals actual readiness.
-
-## Pre-Approved Build Commands
-
-**Maven:**
-```bash
-mvn clean install
+```
+module/
+  README.md                 — Overview, features, quick-start, dependency badges (Tests shield = home of the test count)
+  AGENTS.md                 — Module-specific conventions (references root AGENTS.md)
+  CLAUDE.md                 — Symlink: CLAUDE.md -> AGENTS.md
+  pom.xml                   — Maven POM
+  build.gradle.kts          — Gradle build
+  doc/
+    ARCHITECTURE.md         — Module purpose, Mermaid diagrams, design decisions
+    COMPLIANCE.md           — Spec compliance matrix (where the module implements a spec)
+    REQUIREMENTS.md         — Historical requirements tracking (append-only)
+  src/main/java/
+  src/test/java/
 ```
 
-**Gradle (full test suite):**
+Every leaf module MUST have all files (demos: no doc/COMPLIANCE; no tests).
+New modules without these are **non-compliant** — the complete rule set (tiers,
+ownership, formatting, new-module checklist, verification discipline) is
+[doc/DOCUMENTATION_PRINCIPLES.md](doc/DOCUMENTATION_PRINCIPLES.md).
+
+### Documentation Scoping (what each doc may hold)
+
+- **AGENTS.md / CLAUDE.md** — strategic + important tactical only: module purpose, key interfaces, package breakdown, module-specific conventions/invariants, test *patterns*, 1–2 line tactical implications of recent fixes (with a pointer to ARCHITECTURE.md). **Never**: test counts (total or per-suite), CI run IDs / per-run narratives, dates, "as of", branch references, iteration stories.
+- **README.md** — current overall info that MAY depend on commit: overview, features, quick-start, badges. The `Tests` shield is the home of the test count — update it when the count changes.
+- **doc/ARCHITECTURE.md** — design decisions + distilled rationale (mechanism + invariant). No run-by-run narrative, no dates.
+- **doc/REQUIREMENTS.md** — append-only history: per-commit entries, CI run numbers, iteration sequences, the "why it took N iterations" record.
+
+### Documentation Format Rules
+- **README.md**: Must include shields (Java, Version, Tests, License). Mermaid or text diagrams only — no ASCII art.
+- **doc/ARCHITECTURE.md**: Mermaid diagrams (graph TD, LR, sequenceDiagram) — no ASCII art
+- **doc/COMPLIANCE.md**: spec sections → status → test ref
+- **doc/REQUIREMENTS.md**: Commit-based entries (append-only, historical)
+- **AGENTS.md**: References root AGENTS.md with a relative link; carries no volatile per-commit info (see Documentation Scoping)
+
+## Build System Consistency
+
+**CRITICAL**: Two independent build systems (Maven and Gradle) with different
+module resolution strategies.
+
+### Key Differences
+1. **Maven root POM declares all top-level modules** and centralizes every inter-module and sibling dep's version in one `dependencyManagement` block (child POMs declare `ssg` deps version-less). Adding a new inter-module dependency requires a matching `dependencyManagement` entry — a version-less dep with no entry makes the entire reactor fail to load.
+2. **Gradle uses settings.gradle.kts** — declares all modules; inter-module deps are `project(...)` references.
+3. **Dependency groupId is `ssg`** — never `ssg.mdb` / `ssg.pex`.
+4. **Sibling artifact pins** — `ssg:mdb`, `ssg:pex`, `ssg:lego-flow-wamp` are
+   pinned at `0.2.0-SNAPSHOT` (`gradle.properties` `mdbVersion`/`pexVersion`/
+   `legoFlowVersion`; root POM `<properties>`; own version from
+   `mdbSqlVersion`). Resolution order: local Maven repository first, GitHub
+   Packages fallback. A pin change is a decision logged in the WIP ledger —
+   never a silent bump. PEX's dialect layer is split into per-dialect
+   modules: declare the shared `pex-sql-dialects` (the `DialectDatabase`
+   API) plus the concrete `pex-sql-dialect-{postgresql,mysql,oracle,mssql}`
+   / `pex-nosql-dialect-{mongodb,cassandra}` — the shared artifact alone no
+   longer registers dialects at runtime.
+5. **Published artifact names differ from project names** — GitHub Packages
+   artifactIds carry a project prefix (`mdb-sql-project-bridge`,
+   `mdb-nosql-project-bridge`, …) to avoid collisions with the sibling
+   projects (all share groupId `ssg`); the overrides live in root
+   `build.gradle.kts` `artifactIdOverrides` (Gradle) and each module's
+   POM (Maven).
+6. `mdb-sql-demos` is in both reactors but excluded from publishing
+   (root `build.gradle.kts` `nonPublishedProjects`; the module pom has no
+   distribution configuration); `mdb-sql-benchmarks` is likewise in both
+   reactors but not published.
+
+### Pre-Approved Build Commands
 ```bash
+mvn install -DskipTests
 ./gradlew test
 ```
 
-### Structural Rules
-
-1. **Never write directly to MDB** — all mutations must go through `TrackingTable` and `RowStore`.
-2. **Type mapping is centralized** — `SqlTypeConversions` is the single source of truth for SQL↔MDB type translation.
-3. **Root POM groupId is ssg** — all child module dependency declarations must use this groupId.
-4. **External dependency versions** — lego-flow version is now `0.2.0-SNAPSHOT` (changed from `1.0.0-SNAPSHOT` in lego-flow productize branch).
-
-### Verification Checklist (Before Any PR)
-
+### Verification Checklist
 - [ ] `mvn compile -DskipTests` succeeds
 - [ ] `./gradlew test` succeeds
-- [ ] lego-flow dependency version matches the current development version
+- [ ] No module references a non-`ssg` groupId for inter-module deps
+- [ ] All modules with tests declare JUnit + AssertJ test dependencies
+- [ ] Both reactors list the same module set (8 modules; benchmarks + demos + interop-tests not published)
+
+## Coverage Policy
+
+- JaCoCo attaches ONLY with `-PenableCoverage=true` (Gradle) — normal builds
+  pay zero instrumentation cost. The Maven `-Pjacoco-coverage` profile is a
+  local aggregate-report convenience (no check); the CI gate is the
+  `coverage-gate` job running the Gradle `jacocoCoverageGate`.
+- The Coverage Gate is a REAL gate: per-module LINE floor (80 % default,
+  ratcheted baseline floors in root `build.gradle.kts` `coverageFloors`),
+  aggregate floor in the same file; missing exec data hard-fails.
+  `mdb-sql-benchmarks` / `mdb-sql-demos` are OUT of the floor; test-only
+  modules (`*-integration`, `mdb-sql-interop-tests`) are skipped with a log
+  line.
+- Floors are ratchets calibrated to the measurement with a variance margin.
+  Raise a module's floor in `build.gradle.kts` `coverageFloors` once its
+  coverage climbs. A zero-headroom floor plus CI timing variance flips the
+  gate — the fix is pin tests (see Testing), never lowering the floor.
+- The ledger lives in `doc/plans/coverage/WIP_COVERAGE.md` (baseline, skip
+  policy, climb targets); per-module coverage policy entries go to each
+  module's `doc/REQUIREMENTS.md`.
+
+## Testing Guidelines for CI Reliability
+
+### Anti-Patterns to Avoid
+
+1. **Fixed Thread.sleep() Without Latch Verification** ❌ — never use
+   `Thread.sleep(N)` as the primary mechanism to wait for async operations on
+   CI runners. Use `CountDownLatch` with generous timeouts + latch verification
+   AFTER the operation.
+2. **Insufficient Polling Timeouts** ❌ — never use fixed timeouts < 5 seconds
+   for operations involving network I/O or executor scheduling on CI runners.
+   Minimum 5 seconds for simple operations, 10 seconds for server-side
+   processing. Poll every 50 ms.
+3. **Warmup Requests for Readiness** ❌ — never rely on extra "warmup"
+   requests before real operations. Use a dedicated readiness signal
+   (callback/health check).
+
+### Pre-Approved Build Commands
+
+**Maven:** `mvn clean install`
+
+**Gradle (full test suite):** `./gradlew test`
+
+### Structural Rules
+
+1. **Never write directly to MDB** — all mutations go through `TrackingTable`
+   and `RowStore`.
+2. **Type mapping is centralized** — `SqlTypeConversions` is the single source
+   of truth for SQL↔MDB type translation.
+3. **Root POM groupId is ssg** — all child module dependency declarations must
+   use this groupId.
+4. **Sibling pins** — lego-flow / MDB / PEX at `0.2.0-SNAPSHOT`; see Build
+   System Consistency.
 
 ### Final Verification Protocol (MUST run before reporting "verified")
 
 **Before any PR, run BOTH build systems:**
 
 1. **Maven:** `mvn clean test`
-2. **Gradle:** `./gradlew clean test --rerun-tasks`
+2. **Gradle:** `./gradlew clean test`
+
+(`clean` gives the fresh state; Test tasks never restore from the build
+cache — `outputs.cacheIf { false }` in `build.gradle.kts` — so the suite
+runs live without `--rerun-tasks`.)
 
 **NEVER report "verified" without explicitly running BOTH Maven and Gradle clean test commands.**
 
----
+### CI Behavior
+
+- **Build once, test per platform**: the `build` job (ubuntu) is the ONLY
+  Maven Central client for the run — ONE dependency download + ONE full
+  compile per pipeline run, priming the shared OS-agnostic warm cache
+  (`modules-2`, `build-cache-1`, wrapper), the JaCoCo agent jar
+  (`primeJacocoAgent` — registered only with `-PenableCoverage=true`), and
+  every module's test runtime classpath (`resolveTestRuntime`). The
+  per-platform test jobs are TEST ONLY — compile outputs restore
+  FROM-CACHE from the build job, and Test tasks never enter the build
+  cache (`outputs.cacheIf { false }` in `build.gradle.kts`), so every job
+  runs the suite live (no `clean`/`--rerun-tasks`)
+- **ubuntu is the always-on platform**; `run-macos` and `run-windows`
+  labels on a PR enable the optional platform runs (disabled by default)
+- The coverage gate is a REAL gate (the `coverage-gate` job: per-module
+  LINE floors + aggregate floor, root `build.gradle.kts`
+  `jacocoCoverageGate`), **disabled by default on PRs** — it runs
+  automatically on push to `master`/`productize`, or on a PR with the
+  `run-coverage` label
+- Interop runs ONLY in the `interoperability-tests` job (opt-in,
+  `run-interop` label); `mdb-sql-interop-tests` is never in the normal
+  build (doc/ci-groups.md, doc/COMPATIBILITY.md)
+- Sibling reference artifacts (ssg:mdb, ssg:pex, ssg:lego-flow-wamp at
+  0.2.0-SNAPSHOT) are installed to the local Maven repository from the
+  siblings' `master` branches before every job (mavenLocal is first in
+  the resolution order). **Merge-order dependency**: the 0.2.0 build
+  requires the siblings' unify_0_2_0 topology (PEX per-dialect modules,
+  D-5) on their `master` — merge the sibling branches before MDB-SQL
+  (ci.yml header)
+- Checkout line endings are pinned LF by `.gitattributes` — a CRLF checkout
+  changes the warm-cache key (hashFiles) AND every build-cache input hash,
+  defeating the whole warm cache on Windows
+- Node.js 24 forced via `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true`
 
 ## Documentation & Graphics Guidelines
 
@@ -385,6 +305,5 @@ Always use Mermaid diagrams instead of ASCII graphics. Use Mermaid `graph TD` or
 ### Documentation Update Checklist
 Before committing changes that affect code structure:
 1. Update README.md: module descriptions, build instructions
-2. Update REQUIREMENTS.md: commit sections if code changes
-3. Update module docs — if the module's public API changed
-4. Update AGENTS.md: add any new structural rules or build system changes
+2. Update module docs — if the module's public API changed
+3. Update AGENTS.md: add any new structural rules or build system changes

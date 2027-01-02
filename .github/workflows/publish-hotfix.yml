@@ -62,10 +62,12 @@ jobs:
           cd -
 
       - name: Build & test
-        run: ./gradlew clean compileJava test --parallel --no-daemon -x :mdb-sql-benchmarks:test
+        run: ./gradlew clean compileJava test --parallel --no-daemon
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish to GitHub Packages
-        run: ./gradlew publishToMavenLocal publish -x :mdb-sql-benchmarks:test --parallel --no-daemon
+        run: ./gradlew publishToMavenLocal publish --parallel --no-daemon
         env:
           PACKAGE_PAT: ${{ secrets.PACKAGE_PAT }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

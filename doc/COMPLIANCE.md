@@ -1,6 +1,31 @@
 # MDB-SQL Dialect Compliance Report
 
-Updated on each commit. Tests: `SqlDialectComplianceTest`
+## Pinned Spec References
+
+The compliance matrix below is measured against these pinned references
+(spec pinning: changes to either side are a WIP-logged decision, not a silent
+re-measure).
+
+### Sibling artifact pins
+
+| Artifact | Version | Role in the compliance surface |
+|----------|---------|-------------------------------|
+| `ssg:mdb` | 0.2.0-SNAPSHOT | Storage side: `RowStore`, `SchemaView`/`SchemaEditor`, `FragmentStore`, type system |
+| `ssg:pex` | 0.2.0-SNAPSHOT | Engine side: `pex-sql-core`/`pex-sql-dialects` (the SQL surface), `pex-sql-olap`, `pex-nosql-core`/`pex-nosql-dialects` |
+| `ssg:lego-flow-wamp` | 0.2.0-SNAPSHOT | Networking: `ServiceContext`/`DataChannel` used by `LegoFlowTransport` |
+
+Resolution order: local Maven repository (`mavenLocal`) first, GitHub
+Packages fallback. In CI the sibling projects are built from `master` and
+installed to the local repository before the build.
+
+### Standard references
+
+| Surface | Standard | Home |
+|---------|----------|------|
+| PostgreSQL wire protocol | PG wire v3 (simple + extended query) | this project — `mdb-sql-server-impl` (trust auth, no TLS) |
+| SQL dialect features (POSTGRESQL / MYSQL / ORACLE / MSSQL) | the feature sets implemented by the PEX dialect grammars (per-dialect EBNF, `pex-sql-dialects*` modules) | [PEX doc/COMPLIANCE.md](https://github.com/000ssg/PEX) is the standard's home; this report measures MDB-SQL against it |
+| NoSQL dialects (MongoDB / Cassandra CQL) | the query/update/aggregation surfaces implemented by `pex-nosql-dialects` | `doc/NOSQL_COMPLIANCE.md` (this repo) |
+
 
 ## Dialect Variants Under Test
 
@@ -68,17 +93,6 @@ Updated on each commit. Tests: `SqlDialectComplianceTest`
 | COALESCE on NULL column                  | POSTGRESQL | Returns `null` string when column omitted from INSERT (engine may not store SQL NULL) |
 | SERIAL / AUTO_INCREMENT                  | All       | Auto-increment syntax supported varies; test documents availability per build |
 
-## Test Results (last run)
-
-```
-Tests run: 83, Failures: 0, Errors: 0, Skipped: 0
-```
-
-Run with:
-```bash
-mvn test -pl mdb-sql-integration -Dtest=SqlDialectComplianceTest
-```
-
 ## Test Suite Structure
 
 | Nested Class           | Tests | Coverage                                                    |
@@ -89,11 +103,3 @@ mvn test -pl mdb-sql-integration -Dtest=SqlDialectComplianceTest
 | `OlapCompliance`       | 16    | GROUP BY, ROW_NUMBER window, CTE, ROLLUP (×4 dialects each) |
 | `ForeignKeyCompliance` | 8     | perm→temp FK blocked, temp→perm FK allowed (×4 dialects each) |
 | `DialectDifferences`   | 6     | Row limiting, NULL handling, case-insensitive search, temp syntax, RETURNING, auto-increment |
-
-## Change History
-
-| Commit   | Change                                      | Compliance Impact              |
-|----------|---------------------------------------------|--------------------------------|
-| 602dc70  | Temp table support all dialects             | TEMP: all ✓                    |
-| bdb3c5a  | executeBatch(Stream), ON CONFLICT early-out | Batch: all ✓                   |
-| *(this)* | SqlDialectComplianceTest (83 tests)         | Full matrix coverage added     |
