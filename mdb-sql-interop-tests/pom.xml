@@ -6,7 +6,7 @@
     <parent>
         <groupId>ssg</groupId>
         <artifactId>mdb-sql-project</artifactId>
-        <version>0.2.0-SNAPSHOT</version>
+        <version>0.2.0</version>
     </parent>
     <artifactId>mdb-sql-interop-tests</artifactId>
     <name>MDB-SQL Interop Tests — PEX ↔ MDB ↔ MDB-SQL interoperability (in-process)</name>
@@ -17,7 +17,7 @@
         PEX result types flow back), per-dialect SQL for all four dialects,
         and the OLAP / mixed engine variants. In-process only — no external
         services; the reference implementations are the sibling projects
-        (ssg:pex, ssg:mdb at 0.2.0-SNAPSHOT), resolved from the local Maven
+        (ssg:pex, ssg:mdb at 0.2.0), resolved from the local Maven
         repository first. Excluded from install/deploy lifecycle — this
         module is for testing only.
     </description>

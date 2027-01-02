@@ -2,7 +2,7 @@
 ![Maven 3.9+](https://img.shields.io/badge/Maven-3.9%2B-C71A36?logo=apachemaven)
 ![Gradle 9.6+](https://img.shields.io/badge/Gradle-9.6%2B-02303A?logo=gradle)
 ![Tests 504](https://img.shields.io/badge/tests-504-brightgreen)
-![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
+![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-orange)
 
 # MDB-SQL
 
@@ -180,14 +180,14 @@ flowchart LR
 <dependency>
     <groupId>ssg</groupId>
     <artifactId>mdb-sql-project-bridge</artifactId>
-    <version>0.2.0-SNAPSHOT</version>
+    <version>0.2.0</version>
 </dependency>
 
 <!-- Add the wire server if you need PostgreSQL wire protocol access -->
 <dependency>
     <groupId>ssg</groupId>
     <artifactId>mdb-sql-project-server</artifactId>
-    <version>0.2.0-SNAPSHOT</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
@@ -201,10 +201,10 @@ repositories {
 
 dependencies {
     // Core bridge only
-    implementation("ssg:mdb-sql-project-bridge:0.2.0-SNAPSHOT")
+    implementation("ssg:mdb-sql-project-bridge:0.2.0")
 
     // Add the wire server if you need PostgreSQL wire protocol access
-    implementation("ssg:mdb-sql-project-server:0.2.0-SNAPSHOT")
+    implementation("ssg:mdb-sql-project-server:0.2.0")
 }
 ```
 
@@ -605,8 +605,8 @@ var rs = session.execute("SELECT * FROM items WHERE qty > 50 ALLOW FILTERING");
 
 ```kotlin
 dependencies {
-    implementation("ssg:mdb-nosql-project-bridge:0.2.0-SNAPSHOT")
-    testImplementation("ssg:mdb-nosql-project-integration:0.2.0-SNAPSHOT")
+    implementation("ssg:mdb-nosql-project-bridge:0.2.0")
+    testImplementation("ssg:mdb-nosql-project-integration:0.2.0")
 }
 ```
 

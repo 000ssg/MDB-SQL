@@ -1,7 +1,7 @@
 # mdb-sql-bridge
 
 ![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
-![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
+![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-orange)
 ![Tests 129](https://img.shields.io/badge/tests-129-brightgreen)
 ![License MIT](https://img.shields.io/badge/license-MIT-green)
 
@@ -122,17 +122,17 @@ Manages transaction state within a single engine session. Tracks savepoints and 
 <dependency>
     <groupId>ssg</groupId>
     <artifactId>pex-sql-core</artifactId>
-    <version>0.2.0-SNAPSHOT</version>
+    <version>0.2.0</version>
 </dependency>
 <dependency>
     <groupId>ssg</groupId>
     <artifactId>pex-sql-olap</artifactId>
-    <version>0.2.0-SNAPSHOT</version>
+    <version>0.2.0</version>
 </dependency>
 <dependency>
     <groupId>ssg</groupId>
     <artifactId>pex-sql-dialects</artifactId>
-    <version>0.2.0-SNAPSHOT</version>
+    <version>0.2.0</version>
 </dependency>
 <dependency>
     <groupId>ssg</groupId>

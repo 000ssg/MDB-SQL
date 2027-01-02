@@ -1,7 +1,7 @@
 # mdb-sql-interop-tests
 
 ![Java 25](https://img.shields.io/badge/Java-25-blue?logo=openjdk)
-![Version 0.2.0-SNAPSHOT](https://img.shields.io/badge/version-0.2.0-SNAPSHOT-orange)
+![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-orange)
 ![License MIT](https://img.shields.io/badge/license-MIT-green)
 
 PEX ↔ MDB ↔ MDB-SQL interoperability tests. No `Tests` badge: this module
@@ -22,7 +22,7 @@ The full pipeline smoke test (create/insert/select) stays in the normal
 build as `mdb-sql-bridge`'s `InteroperabilityTest`.
 
 The reference implementations are the sibling projects themselves
-(`ssg:pex`, `ssg:mdb` at `0.2.0-SNAPSHOT`, mavenLocal first) — no Docker.
+(`ssg:pex`, `ssg:mdb` at `0.2.0`, mavenLocal first) — no Docker.
 The interop matrix and the doc sync rule: [doc/COMPATIBILITY.md](../doc/COMPATIBILITY.md).
 
 ## Build policy
